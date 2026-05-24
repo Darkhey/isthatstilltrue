@@ -335,7 +335,7 @@ serve(async (req) => {
 
     // Generate facts with enhanced RAG prompt
     processingStage.current = 'ai_generation';
-    const prompt = generateEnhancedRAGPrompt(country, graduationYear, wikiContext, language, seed);
+    const basePrompt = generateEnhancedRAGPrompt(country, graduationYear, wikiContext, language, seed);
     console.log('✓ Making Lovable AI call with RAG...');
     
     const systemPrompt = `You are an expert educational historian specializing in debunked school facts.
@@ -362,57 +362,78 @@ Before including any fact, you must mentally verify:
 - Is the source trustworthy (educational, governmental, or academic)?
 
 If the answer to any question is "no", DO NOT include that fact.`;
-    
-    const response = await fetchWithTimeout(
-      'https://ai.gateway.lovable.dev/v1/chat/completions',
-      {
-        method: 'POST',
-        headers: {
-          'Authorization': `Bearer ${lovableApiKey}`,
-          'Content-Type': 'application/json',
+
+    async function callAI(prompt: string): Promise<EnhancedFact[]> {
+      const response = await fetchWithTimeout(
+        'https://ai.gateway.lovable.dev/v1/chat/completions',
+        {
+          method: 'POST',
+          headers: {
+            'Authorization': `Bearer ${lovableApiKey}`,
+            'Content-Type': 'application/json',
+          },
+          body: JSON.stringify({
+            model: 'google/gemini-2.5-flash',
+            messages: [
+              { role: 'system', content: systemPrompt },
+              { role: 'user', content: prompt }
+            ],
+            temperature: graduationYear < 1800 ? 0.2 : 0.95,
+            top_p: 0.95,
+            max_tokens: 4000,
+          })
         },
-        body: JSON.stringify({
-          model: 'google/gemini-2.5-flash',
-          messages: [
-            {
-              role: 'system',
-              content: systemPrompt
-            },
-            {
-              role: 'user',
-              content: prompt
-            }
-          ],
-          temperature: graduationYear < 1800 ? 0.2 : 0.95,
-          top_p: 0.95,
-          max_tokens: 4000,
-        })
-      },
-      35000,
-      2
-    );
-
-    if (!response.ok) {
-      const errorText = await response.text();
-      console.error('Lovable AI error:', response.status, errorText);
-      throw new Error(`Lovable AI failed: ${response.status}`);
+        35000,
+        2
+      );
+      if (!response.ok) {
+        const errorText = await response.text();
+        console.error('Lovable AI error:', response.status, errorText);
+        throw new Error(`Lovable AI failed: ${response.status}`);
+      }
+      const data = await response.json();
+      const rawContent = data.choices?.[0]?.message?.content;
+      if (!rawContent) throw new Error('No content generated from AI');
+      console.log('✓ AI generated content (first 200 chars):', rawContent.substring(0, 200));
+      const parsed = parseFactResponse(rawContent, graduationYear);
+      // Capture educationProblems from first call only via closure side-effect
+      lastEducationProblems = parsed.educationProblems;
+      return parsed.facts;
     }
 
-    const data = await response.json();
-    const rawContent = data.choices?.[0]?.message?.content;
-    
-    if (!rawContent) {
-      throw new Error('No content generated from AI');
+    let lastEducationProblems: any[] = [];
+    let facts: EnhancedFact[] = await callAI(basePrompt);
+
+    // Diversity guard (skip for historical <1800 branch which doesn't enforce 8 buckets)
+    const isModernBranch = graduationYear >= 1800;
+    if (isModernBranch && facts.length >= 4) {
+      const report = assessDiversity(facts);
+      if (!report.diverse) {
+        console.log(`⚠ Re-prompting for diversity. Distinct=${report.distinctBuckets}, over=[${report.overrepresented.join(',')}], missing=[${report.missing.join(',')}]`);
+        const retryPrompt = `${basePrompt}
+
+# 🔁 RETRY DIVERSITY FIX
+Your previous attempt clustered facts in: ${report.overrepresented.join(', ') || '(too few buckets)'}.
+Replace duplicates so EVERY one of these missing buckets is represented: ${report.missing.join(', ')}.
+Still exactly 8 facts, one per bucket where possible.`;
+        try {
+          const retryFacts = await callAI(retryPrompt);
+          const retryReport = assessDiversity(retryFacts);
+          if (retryReport.distinctBuckets > report.distinctBuckets) {
+            console.log(`✓ Retry improved diversity: ${report.distinctBuckets} → ${retryReport.distinctBuckets} buckets`);
+            facts = retryFacts;
+          } else {
+            console.log(`✗ Retry did not improve diversity, keeping original`);
+          }
+        } catch (e) {
+          console.log('Retry failed, keeping original:', (e as Error).message);
+        }
+      } else {
+        console.log(`✓ Diversity OK (${report.distinctBuckets} buckets)`);
+      }
     }
 
-    console.log('✓ AI generated content (first 200 chars):', rawContent.substring(0, 200));
-
-    // Parse and validate
-    processingStage.current = 'parsing_validation';
-    const parsed = parseFactResponse(rawContent, graduationYear);
-    let facts: EnhancedFact[] = parsed.facts;
-    const educationProblems = parsed.educationProblems;
-    
+    const educationProblems = lastEducationProblems;
     console.log(`✓ Parsed: ${facts.length} facts, ${educationProblems.length} problems`);
 
     // Quality validation
