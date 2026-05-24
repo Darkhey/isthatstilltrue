@@ -197,6 +197,43 @@ function findDuplicates(facts: EnhancedFact[]): EnhancedFact[] {
   return unique;
 }
 
+// Map a free-form category string onto one of the 8 canonical buckets
+const BUCKETS = ['Science', 'History', 'Geography', 'Health', 'Tech', 'Math', 'Language', 'Culture'] as const;
+type Bucket = typeof BUCKETS[number];
+
+function normalizeBucket(category: string): Bucket | 'Other' {
+  const c = (category || '').toLowerCase();
+  if (c.includes('scien') || c.includes('physic') || c.includes('chem') || c.includes('biolog') || c.includes('space') || c.includes('astro')) return 'Science';
+  if (c.includes('histor')) return 'History';
+  if (c.includes('geograph')) return 'Geography';
+  if (c.includes('health') || c.includes('medic') || c.includes('nutri') || c.includes('body') || c.includes('anatom')) return 'Health';
+  if (c.includes('tech') || c.includes('comput')) return 'Tech';
+  if (c.includes('math') || c.includes('logic')) return 'Math';
+  if (c.includes('lang') || c.includes('liter')) return 'Language';
+  if (c.includes('cultur') || c.includes('societ') || c.includes('polit') || c.includes('art')) return 'Culture';
+  return 'Other';
+}
+
+interface DiversityReport {
+  diverse: boolean;
+  distinctBuckets: number;
+  overrepresented: Bucket[];
+  missing: Bucket[];
+}
+
+function assessDiversity(facts: { category: string }[]): DiversityReport {
+  const counts: Record<string, number> = {};
+  for (const f of facts) {
+    const b = normalizeBucket(f.category);
+    counts[b] = (counts[b] || 0) + 1;
+  }
+  const distinctBuckets = BUCKETS.filter(b => (counts[b] || 0) > 0).length;
+  const overrepresented = BUCKETS.filter(b => (counts[b] || 0) > 2);
+  const missing = BUCKETS.filter(b => !counts[b]);
+  const diverse = overrepresented.length === 0 && distinctBuckets >= 5;
+  return { diverse, distinctBuckets, overrepresented, missing };
+}
+
 // Assess fact quality
 async function assessFactQuality(fact: EnhancedFact, graduationYear: number, language: string): Promise<QualityMetrics> {
   const currentYear = new Date().getFullYear();
