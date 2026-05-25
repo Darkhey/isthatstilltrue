@@ -439,79 +439,115 @@ Still exactly 8 facts, one per bucket where possible.`;
     // Quality validation
     processingStage.current = 'quality_assessment';
     console.log('Assessing quality and validating against Wikipedia...');
-    
-    const validatedFacts: EnhancedFact[] = [];
-    
-    for (const fact of facts) {
-      // Basic validation — punchy hooks can be short, so allow ≥20 chars on the fact and ≥30 on correction
-      if (!fact.fact || fact.fact.length < 20 || !fact.correction || fact.correction.length < 30) {
-        console.log('✗ Rejected (too short):', fact.fact?.substring(0, 50));
-        continue;
+
+    const TARGET_COUNT = 8;
+
+    async function validateAndScore(candidates: EnhancedFact[]): Promise<EnhancedFact[]> {
+      const out: EnhancedFact[] = [];
+      for (const fact of candidates) {
+        if (!fact.fact || fact.fact.length < 20 || !fact.correction || fact.correction.length < 30) {
+          console.log('✗ Rejected (too short):', fact.fact?.substring(0, 50));
+          continue;
+        }
+        if (!fact.yearDebunked || fact.yearDebunked <= graduationYear) {
+          console.log('✗ Rejected (invalid year):', fact.yearDebunked);
+          continue;
+        }
+        const hasValidSource = fact.sourceName &&
+          (fact.sourceName.startsWith('https://') || fact.sourceName.startsWith('http://')) &&
+          (
+            fact.sourceName.includes('wikipedia.org') ||
+            fact.sourceName.includes('britannica.com') ||
+            fact.sourceName.includes('archive.org') ||
+            fact.sourceName.includes('.edu') ||
+            fact.sourceName.includes('.gov') ||
+            fact.sourceName.includes('jstor.org') ||
+            fact.sourceName.includes('science.org') ||
+            fact.sourceName.includes('nature.com') ||
+            fact.sourceName.includes('scholar.google') ||
+            fact.sourceName.includes('books.google')
+          );
+        if (!hasValidSource) {
+          console.log('✗ Rejected (invalid or untrusted source):', fact.sourceName);
+          continue;
+        }
+        const quality = await assessFactQuality(fact, graduationYear, language);
+        fact.qualityScore = quality;
+        fact.validated = quality.overall > 0.5;
+        if (quality.overall >= 0.5) {
+          out.push(fact);
+          console.log(`✓ Quality: ${(quality.overall * 100).toFixed(0)}% - ${fact.category} - Source: ${fact.sourceName}`);
+        } else {
+          console.log(`✗ Low quality (${(quality.overall * 100).toFixed(0)}%):`, fact.fact.substring(0, 50));
+        }
       }
-      
-      if (!fact.yearDebunked || fact.yearDebunked <= graduationYear) {
-        console.log('✗ Rejected (invalid year):', fact.yearDebunked);
-        continue;
-      }
-      
-      // Validate source URL format - accept multiple trusted sources
-      const hasValidSource = fact.sourceName && 
-        (fact.sourceName.startsWith('https://') || fact.sourceName.startsWith('http://')) &&
-        (
-          fact.sourceName.includes('wikipedia.org') ||
-          fact.sourceName.includes('britannica.com') ||
-          fact.sourceName.includes('archive.org') ||
-          fact.sourceName.includes('.edu') ||
-          fact.sourceName.includes('.gov') ||
-          fact.sourceName.includes('jstor.org') ||
-          fact.sourceName.includes('science.org') ||
-          fact.sourceName.includes('nature.com') ||
-          fact.sourceName.includes('scholar.google') ||
-          fact.sourceName.includes('books.google')
-        );
-      
-      if (!hasValidSource) {
-        console.log('✗ Rejected (invalid or untrusted source):', fact.sourceName);
-        continue;
-      }
-      
-      // Assess quality
-      const quality = await assessFactQuality(fact, graduationYear, language);
-      fact.qualityScore = quality;
-      fact.validated = quality.overall > 0.5;
-      
-      if (quality.overall >= 0.5) {
-        validatedFacts.push(fact);
-        console.log(`✓ Quality: ${(quality.overall * 100).toFixed(0)}% - ${fact.category} - Source: ${fact.sourceName}`);
-      } else {
-        console.log(`✗ Low quality (${(quality.overall * 100).toFixed(0)}%):`, fact.fact.substring(0, 50));
+      return out;
+    }
+
+    let validatedFacts = await validateAndScore(facts);
+
+    // Dedup
+    processingStage.current = 'deduplication';
+    validatedFacts = findDuplicates(validatedFacts);
+    console.log(`✓ After initial validation+dedup: ${validatedFacts.length}/${TARGET_COUNT}`);
+
+    // Top-up loop: when modern branch and we don't yet have 8, request more from missing buckets
+    if (isModernBranch && validatedFacts.length < TARGET_COUNT) {
+      const MAX_TOPUPS = 2;
+      for (let attempt = 1; attempt <= MAX_TOPUPS && validatedFacts.length < TARGET_COUNT; attempt++) {
+        const needed = TARGET_COUNT - validatedFacts.length;
+        const report = assessDiversity(validatedFacts);
+        const wantedBuckets = report.missing.length ? report.missing : BUCKETS.filter(b => (validatedFacts.filter(f => normalizeBucket(f.category) === b).length) < 2);
+        const existingHooks = validatedFacts.map(f => `- ${f.fact.substring(0, 80)}`).join('\n');
+        const topupPrompt = `${basePrompt}
+
+# 🔁 TOP-UP REQUEST (attempt ${attempt})
+We already have ${validatedFacts.length} validated facts. Generate ${needed} ADDITIONAL facts.
+- Must come from these buckets (one per bucket where possible): ${wantedBuckets.join(', ') || BUCKETS.join(', ')}
+- MUST NOT duplicate or paraphrase any of these existing facts:
+${existingHooks}
+- Same strict source/format rules apply. Return ${needed} facts in the same JSON shape.`;
+        try {
+          console.log(`🔂 Top-up attempt ${attempt}: requesting ${needed} more facts from [${wantedBuckets.join(', ')}]`);
+          const extraRaw = await callAI(topupPrompt);
+          const extraValidated = await validateAndScore(extraRaw);
+          const merged = findDuplicates([...validatedFacts, ...extraValidated]);
+          const added = merged.length - validatedFacts.length;
+          console.log(`✓ Top-up attempt ${attempt}: +${added} facts (now ${merged.length}/${TARGET_COUNT})`);
+          validatedFacts = merged;
+          if (added === 0) break;
+        } catch (e) {
+          console.log(`✗ Top-up attempt ${attempt} failed:`, (e as Error).message);
+          break;
+        }
       }
     }
 
-    // Remove duplicates
-    processingStage.current = 'deduplication';
-    const uniqueFacts = findDuplicates(validatedFacts);
-    console.log(`✓ After deduplication: ${uniqueFacts.length} unique facts`);
-
-    // Sort by quality and take top 8
-    const finalFacts = uniqueFacts
+    // Sort by quality and take top TARGET_COUNT
+    let finalFacts = validatedFacts
       .sort((a, b) => (b.qualityScore?.overall || 0) - (a.qualityScore?.overall || 0))
-      .slice(0, 8);
+      .slice(0, TARGET_COUNT);
 
-    // Fallback if not enough high-quality facts
-    if (finalFacts.length < 5) {
-      console.log('⚠ Not enough quality facts, adding verified fallbacks...');
+    // Graceful fallback to top up from verified fallback set if still short
+    if (finalFacts.length < TARGET_COUNT) {
+      console.log(`⚠ Only ${finalFacts.length}/${TARGET_COUNT} after top-ups, padding with verified fallbacks`);
       const fallbackFacts = generateEnhancedFallbackFacts(country, graduationYear, language);
-      finalFacts.push(...fallbackFacts.slice(0, 8 - finalFacts.length));
+      for (const fb of fallbackFacts) {
+        if (finalFacts.length >= TARGET_COUNT) break;
+        const dup = finalFacts.some(f => calculateSemanticSimilarity(f.fact, fb.fact) > 0.45);
+        if (!dup) finalFacts.push(fb);
+      }
     }
 
     if (finalFacts.length === 0) {
       throw new Error('No valid facts could be generated');
     }
 
-    console.log(`✓ Final: ${finalFacts.length} high-quality facts`);
+    const enforced = isModernBranch && finalFacts.length === TARGET_COUNT;
+    console.log(`✓ Final: ${finalFacts.length}/${TARGET_COUNT} facts (target enforced: ${enforced})`);
     const avgQuality = finalFacts.reduce((sum, f) => sum + (f.qualityScore?.overall || 0), 0) / finalFacts.length;
     console.log(`✓ Average quality score: ${(avgQuality * 100).toFixed(0)}%`);
+
 
     // Cache results - only cache the "default" set (no seed), to keep regenerated variants ephemeral
     processingStage.current = 'caching';
