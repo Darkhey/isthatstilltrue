@@ -528,15 +528,51 @@ ${existingHooks}
       .sort((a, b) => (b.qualityScore?.overall || 0) - (a.qualityScore?.overall || 0))
       .slice(0, TARGET_COUNT);
 
-    // Graceful fallback to top up from verified fallback set if still short
+    // Graceful fallback: backfill missing buckets from the verified pool,
+    // ranked by (1) covers a missing bucket, (2) covers an under-represented bucket, (3) quality.
     if (finalFacts.length < TARGET_COUNT) {
-      console.log(`⚠ Only ${finalFacts.length}/${TARGET_COUNT} after top-ups, padding with verified fallbacks`);
-      const fallbackFacts = generateEnhancedFallbackFacts(country, graduationYear, language);
-      for (const fb of fallbackFacts) {
-        if (finalFacts.length >= TARGET_COUNT) break;
-        const dup = finalFacts.some(f => calculateSemanticSimilarity(f.fact, fb.fact) > 0.45);
-        if (!dup) finalFacts.push(fb);
+      console.log(`⚠ Only ${finalFacts.length}/${TARGET_COUNT} after top-ups, backfilling from verified pool with coverage ranking`);
+      const pool = generateEnhancedFallbackFacts(country, graduationYear, language);
+
+      const bucketCount = (list: EnhancedFact[]) => {
+        const c: Record<string, number> = {};
+        for (const f of list) {
+          const b = normalizeBucket(f.category);
+          c[b] = (c[b] || 0) + 1;
+        }
+        return c;
+      };
+
+      // Filter pool: drop semantic duplicates of what we already have
+      const candidates = pool.filter(fb =>
+        !finalFacts.some(f => calculateSemanticSimilarity(f.fact, fb.fact) > 0.45)
+      );
+
+      while (finalFacts.length < TARGET_COUNT && candidates.length > 0) {
+        const counts = bucketCount(finalFacts);
+        // Score each remaining candidate
+        const scored = candidates.map((fb, idx) => {
+          const bucket = normalizeBucket(fb.category);
+          const have = counts[bucket] || 0;
+          const coverage = have === 0 ? 2 : have === 1 ? 1 : 0; // missing > under-rep > full
+          const quality = fb.qualityScore?.overall || 0;
+          return { idx, score: coverage * 10 + quality, bucket };
+        });
+        scored.sort((a, b) => b.score - a.score);
+        const pick = scored[0];
+        const chosen = candidates.splice(pick.idx, 1)[0];
+        finalFacts.push(chosen);
+        console.log(`  ↳ backfill: +${pick.bucket} (score ${pick.score.toFixed(2)})`);
+        // Also remove any remaining candidates that are now semantic dupes of chosen
+        for (let i = candidates.length - 1; i >= 0; i--) {
+          if (calculateSemanticSimilarity(candidates[i].fact, chosen.fact) > 0.45) {
+            candidates.splice(i, 1);
+          }
+        }
       }
+
+      const finalReport = assessDiversity(finalFacts);
+      console.log(`✓ Post-backfill diversity: ${finalReport.distinctBuckets}/8 buckets, missing=[${finalReport.missing.join(',')}]`);
     }
 
     if (finalFacts.length === 0) {
