@@ -953,7 +953,7 @@ function generateEnhancedFallbackFacts(country: string, graduationYear: number, 
       sourceName: "https://en.wikipedia.org/wiki/Myth_of_the_flat_Earth",
       qualityScore: { accuracy: 0.88, specificity: 0.75, verifiability: 0.82, educational: 0.85, overall: 0.83 },
       validated: true
-    ,
+    },
     {
       category: isGerman ? "Technologie" : "Technology",
       fact: isGerman
