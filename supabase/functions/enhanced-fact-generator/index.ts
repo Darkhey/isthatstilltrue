@@ -528,15 +528,51 @@ ${existingHooks}
       .sort((a, b) => (b.qualityScore?.overall || 0) - (a.qualityScore?.overall || 0))
       .slice(0, TARGET_COUNT);
 
-    // Graceful fallback to top up from verified fallback set if still short
+    // Graceful fallback: backfill missing buckets from the verified pool,
+    // ranked by (1) covers a missing bucket, (2) covers an under-represented bucket, (3) quality.
     if (finalFacts.length < TARGET_COUNT) {
-      console.log(`⚠ Only ${finalFacts.length}/${TARGET_COUNT} after top-ups, padding with verified fallbacks`);
-      const fallbackFacts = generateEnhancedFallbackFacts(country, graduationYear, language);
-      for (const fb of fallbackFacts) {
-        if (finalFacts.length >= TARGET_COUNT) break;
-        const dup = finalFacts.some(f => calculateSemanticSimilarity(f.fact, fb.fact) > 0.45);
-        if (!dup) finalFacts.push(fb);
+      console.log(`⚠ Only ${finalFacts.length}/${TARGET_COUNT} after top-ups, backfilling from verified pool with coverage ranking`);
+      const pool = generateEnhancedFallbackFacts(country, graduationYear, language);
+
+      const bucketCount = (list: EnhancedFact[]) => {
+        const c: Record<string, number> = {};
+        for (const f of list) {
+          const b = normalizeBucket(f.category);
+          c[b] = (c[b] || 0) + 1;
+        }
+        return c;
+      };
+
+      // Filter pool: drop semantic duplicates of what we already have
+      const candidates = pool.filter(fb =>
+        !finalFacts.some(f => calculateSemanticSimilarity(f.fact, fb.fact) > 0.45)
+      );
+
+      while (finalFacts.length < TARGET_COUNT && candidates.length > 0) {
+        const counts = bucketCount(finalFacts);
+        // Score each remaining candidate
+        const scored = candidates.map((fb, idx) => {
+          const bucket = normalizeBucket(fb.category);
+          const have = counts[bucket] || 0;
+          const coverage = have === 0 ? 2 : have === 1 ? 1 : 0; // missing > under-rep > full
+          const quality = fb.qualityScore?.overall || 0;
+          return { idx, score: coverage * 10 + quality, bucket };
+        });
+        scored.sort((a, b) => b.score - a.score);
+        const pick = scored[0];
+        const chosen = candidates.splice(pick.idx, 1)[0];
+        finalFacts.push(chosen);
+        console.log(`  ↳ backfill: +${pick.bucket} (score ${pick.score.toFixed(2)})`);
+        // Also remove any remaining candidates that are now semantic dupes of chosen
+        for (let i = candidates.length - 1; i >= 0; i--) {
+          if (calculateSemanticSimilarity(candidates[i].fact, chosen.fact) > 0.45) {
+            candidates.splice(i, 1);
+          }
+        }
       }
+
+      const finalReport = assessDiversity(finalFacts);
+      console.log(`✓ Post-backfill diversity: ${finalReport.distinctBuckets}/8 buckets, missing=[${finalReport.missing.join(',')}]`);
     }
 
     if (finalFacts.length === 0) {
@@ -917,8 +953,73 @@ function generateEnhancedFallbackFacts(country: string, graduationYear: number, 
       sourceName: "https://en.wikipedia.org/wiki/Myth_of_the_flat_Earth",
       qualityScore: { accuracy: 0.88, specificity: 0.75, verifiability: 0.82, educational: 0.85, overall: 0.83 },
       validated: true
+    },
+    {
+      category: isGerman ? "Technologie" : "Technology",
+      fact: isGerman
+        ? `Im Jahr ${graduationYear} lernten Schüler in ${country} in Informatikkursen, dass ein Computer niemals mehr als 640 KB Arbeitsspeicher benötigen würde – eine Behauptung, die als selbstverständliche technische Wahrheit gelehrt wurde.`
+        : `In ${graduationYear}, students in ${country} were taught in computing classes that a personal computer would never need more than 640 KB of memory — presented as a settled technical truth.`,
+      correction: isGerman
+        ? "Moderne Computer nutzen routinemäßig 8–32 GB RAM, also über das 12-millionenfache. Das angebliche Zitat wurde Bill Gates fälschlich zugeschrieben und war nie eine technische Grenze."
+        : "Modern PCs routinely use 8–32 GB of RAM, over 12 million times more. The supposed quote was wrongly attributed to Bill Gates and was never a real technical limit.",
+      yearDebunked: Math.min(baseDebunkYear + 2, currentYear),
+      mindBlowingFactor: isGerman
+        ? "Eine angebliche Hardware-Grenze, die nie existiert hat, wurde jahrzehntelang als Tatsache weitergegeben."
+        : "An alleged hardware limit that never existed was passed off as fact for decades.",
+      sourceName: "https://en.wikipedia.org/wiki/640_KB_barrier",
+      qualityScore: { accuracy: 0.9, specificity: 0.8, verifiability: 0.9, educational: 0.82, overall: 0.86 },
+      validated: true
+    },
+    {
+      category: isGerman ? "Mathematik" : "Math",
+      fact: isGerman
+        ? `Im Jahr ${graduationYear} lernten Schüler in ${country}, dass 0,999… eine andere Zahl als 1 sei – Lehrer behandelten die beiden als deutlich unterschiedlich.`
+        : `In ${graduationYear}, students in ${country} were taught that 0.999… is a different number from 1 — teachers treated the two as clearly distinct values.`,
+      correction: isGerman
+        ? "0,999… ist exakt gleich 1. Dies lässt sich mit mehreren elementaren Beweisen zeigen und ist Standardresultat der reellen Analysis."
+        : "0.999… is exactly equal to 1. This is a standard result in real analysis with several elementary proofs.",
+      yearDebunked: Math.min(baseDebunkYear + 3, currentYear),
+      mindBlowingFactor: isGerman
+        ? "Eine einfache Gleichheit, die ganze Klassen jahrelang falsch verstanden haben."
+        : "A simple equality that whole classrooms got wrong for years.",
+      sourceName: "https://en.wikipedia.org/wiki/0.999...",
+      qualityScore: { accuracy: 0.95, specificity: 0.85, verifiability: 0.95, educational: 0.85, overall: 0.9 },
+      validated: true
+    },
+    {
+      category: isGerman ? "Sprache" : "Language",
+      fact: isGerman
+        ? `Im Jahr ${graduationYear} lernten Schüler in ${country} im Englischunterricht, man dürfe niemals einen Satz mit einer Präposition beenden oder einen Infinitiv mit „to“ trennen – beides als feste Grammatikregeln präsentiert.`
+        : `In ${graduationYear}, students in ${country} were taught in English class that you must never end a sentence with a preposition or split an infinitive — both presented as fixed grammar rules.`,
+      correction: isGerman
+        ? "Beide „Regeln“ wurden im 17.–19. Jh. künstlich aus dem Lateinischen übertragen und sind keine echten Regeln des Englischen. Moderne Stilführer lehnen sie ab."
+        : "Both 'rules' were artificially imported from Latin in the 17th–19th centuries and were never real rules of English. Modern style guides explicitly reject them.",
+      yearDebunked: Math.min(baseDebunkYear + 1, currentYear),
+      mindBlowingFactor: isGerman
+        ? "Generationen wurden für Sätze korrigiert, die laut Linguistik völlig korrekt waren."
+        : "Generations were corrected for sentences that linguists say were always perfectly fine.",
+      sourceName: "https://en.wikipedia.org/wiki/Split_infinitive",
+      qualityScore: { accuracy: 0.9, specificity: 0.78, verifiability: 0.85, educational: 0.82, overall: 0.84 },
+      validated: true
+    },
+    {
+      category: isGerman ? "Kultur" : "Culture",
+      fact: isGerman
+        ? `Im Jahr ${graduationYear} lernten Schüler in ${country}, dass Wikinger gehörnte Helme trugen – Lehrbücher und Filme zeigten dies als historische Tatsache.`
+        : `In ${graduationYear}, students in ${country} were taught that Vikings wore horned helmets — textbooks and films presented it as historical fact.`,
+      correction: isGerman
+        ? "Keine archäologische Wikingerhelm-Fundstätte enthält Hörner. Das Bild stammt aus Kostümen von Wagners „Ring“-Inszenierungen im 19. Jahrhundert."
+        : "No archaeological Viking helmet has horns. The image comes from 19th-century costume designs for Wagner's 'Ring' operas.",
+      yearDebunked: Math.min(baseDebunkYear + 2, currentYear),
+      mindBlowingFactor: isGerman
+        ? "Ein ikonisches Geschichtsbild war reine Theater-Erfindung."
+        : "An iconic historical image was pure theatrical invention.",
+      sourceName: "https://en.wikipedia.org/wiki/Horned_helmet",
+      qualityScore: { accuracy: 0.92, specificity: 0.82, verifiability: 0.9, educational: 0.85, overall: 0.87 },
+      validated: true
     }
   ];
-  
-  return misconceptions.slice(0, 6);
+
+  // Return the full pool; caller ranks by coverage + quality
+  return misconceptions;
 }
