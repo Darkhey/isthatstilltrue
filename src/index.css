@@ -133,3 +133,20 @@ All colors MUST be HSL.
     overflow: hidden;
   }
 }
+@keyframes drift-across {
+  0% { transform: translate3d(-10vw, 0, 0) rotate(0deg); }
+  25% { transform: translate3d(22vw, -6vh, 0) rotate(90deg); }
+  50% { transform: translate3d(55vw, 4vh, 0) rotate(180deg); }
+  75% { transform: translate3d(85vw, -5vh, 0) rotate(270deg); }
+  100% { transform: translate3d(112vw, 0, 0) rotate(360deg); }
+}
+@keyframes blob {
+  0%, 100% { transform: translate(0, 0) scale(1); }
+  33% { transform: translate(40px, -30px) scale(1.1); }
+  66% { transform: translate(-30px, 25px) scale(0.95); }
+}
+.animate-drift-across { animation: drift-across 40s linear infinite; will-change: transform; }
+.animate-blob { animation: blob 24s ease-in-out infinite; }
+@media (prefers-reduced-motion: reduce) {
+  .animate-drift-across, .animate-blob { animation: none; }
+}

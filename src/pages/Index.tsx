@@ -25,7 +25,7 @@ const Index = () => {
   };
 
   return (
-    <div className="min-h-screen flex flex-col relative">
+    <div className="min-h-screen flex flex-col relative bg-gradient-background">
       <FloatingBackground />
       <SEOHead
         title="U.S. School Facts That Aren't True"
@@ -40,7 +40,7 @@ const Index = () => {
         <section className="container mx-auto px-4 py-8 md:py-12">
           <div className="grid sm:grid-cols-2 lg:grid-cols-3 gap-6 max-w-5xl mx-auto">
             {/* Surprise me CTA */}
-            <div className="p-8 rounded-2xl border bg-card text-center">
+            <div className="p-8 rounded-2xl border bg-card/80 backdrop-blur-md text-center shadow-sm transition-all duration-300 hover:-translate-y-1 hover:shadow-glow hover:border-primary/40">
               <div className="text-4xl mb-3">🎲</div>
               <h2 className="text-xl font-bold mb-2 text-foreground">{t("surpriseMe")}</h2>
               <p className="text-muted-foreground mb-4 text-sm">{t("surpriseMeSub")}</p>
@@ -53,7 +53,7 @@ const Index = () => {
             </div>
 
             {/* Fact-Checker Bot */}
-            <div className="p-8 rounded-2xl border bg-card text-center">
+            <div className="p-8 rounded-2xl border bg-card/80 backdrop-blur-md text-center shadow-sm transition-all duration-300 hover:-translate-y-1 hover:shadow-glow hover:border-primary/40">
               <div className="text-4xl mb-3">🤓</div>
               <h2 className="text-xl font-bold mb-2 text-foreground">{t("gotQuestion")}</h2>
               <p className="text-muted-foreground mb-4 text-sm">{t("gotQuestionSub")}</p>
@@ -66,7 +66,7 @@ const Index = () => {
             </div>
 
             {/* Quiz CTA */}
-            <div className="p-8 rounded-2xl border bg-card text-center">
+            <div className="p-8 rounded-2xl border bg-card/80 backdrop-blur-md text-center shadow-sm transition-all duration-300 hover:-translate-y-1 hover:shadow-glow hover:border-primary/40">
               <div className="text-4xl mb-3">🧠</div>
               <h2 className="text-xl font-bold mb-2 text-foreground">{t("quizTitle")}</h2>
               <p className="text-muted-foreground mb-4 text-sm">{t("quizSubtitle")}</p>
