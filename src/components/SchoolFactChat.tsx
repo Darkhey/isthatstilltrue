@@ -11,12 +11,12 @@ type Msg = { role: "user" | "assistant"; content: string };
 const CHAT_URL = `${import.meta.env.VITE_SUPABASE_URL}/functions/v1/school-fact-chat`;
 
 const SUGGESTIONS = [
-  "Ist Pluto noch ein Planet? 🪐",
-  "Haben wir wirklich nur 5 Sinne?",
-  "Ist Glas eine Flüssigkeit? 🫠",
-  "Schmeckt die Zunge nur in Zonen?",
-  "Hatten Dinosaurier Federn? 🦕",
-  "Fließt Strom von Plus nach Minus?",
+  "Is Pluto still a planet? 🪐",
+  "Do we really have only 5 senses?",
+  "Is glass a liquid? 🫠",
+  "Does the tongue taste in zones?",
+  "Did dinosaurs have feathers? 🦕",
+  "Does current flow from plus to minus?",
 ];
 
 async function streamChat({
@@ -41,7 +41,7 @@ async function streamChat({
   });
 
   if (!resp.ok) {
-    const err = await resp.json().catch(() => ({ error: "Unbekannter Fehler" }));
+    const err = await resp.json().catch(() => ({ error: "Unknown error" }));
     throw new Error(err.error || `HTTP ${resp.status}`);
   }
   if (!resp.body) throw new Error("No response body");
@@ -123,7 +123,7 @@ export const SchoolFactChat = () => {
       });
     } catch (e: any) {
       if (e.name !== "AbortError") {
-        toast({ title: "Fehler", description: e.message, variant: "destructive" });
+        toast({ title: "Error", description: e.message, variant: "destructive" });
       }
       setIsLoading(false);
     }
@@ -149,7 +149,7 @@ export const SchoolFactChat = () => {
           <div className="flex flex-col items-center justify-center h-full gap-4 text-center">
             <div className="text-4xl">🤓</div>
             <p className="text-muted-foreground text-sm max-w-xs">
-              Frag mich alles, was du in der Schule gelernt hast – ich check ob's noch stimmt!
+              Ask me anything you learned in school – I'll check if it's still true!
             </p>
             <div className="flex flex-wrap gap-2 justify-center max-w-md">
               {SUGGESTIONS.map((s) => (
@@ -200,7 +200,7 @@ export const SchoolFactChat = () => {
         <Input
           value={input}
           onChange={(e) => setInput(e.target.value)}
-          placeholder="Stimmt es, dass...?"
+          placeholder="Is it true that...?"
           disabled={isLoading}
           className="rounded-full"
         />

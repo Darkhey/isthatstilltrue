@@ -30,7 +30,7 @@ const AskBot = () => {
         </Link>
         <h1 className="text-3xl font-bold mb-2 text-foreground">🤓 Fact-Checker Bot</h1>
         <p className="text-muted-foreground mb-6">
-          Frag den Bot alles, was du in der Schule gelernt hast – er checkt ob's noch stimmt!
+          Ask the bot anything you learned in school – it checks whether it's still true!
         </p>
         <SchoolFactChat />
       </div>
