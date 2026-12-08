@@ -24,4 +24,4 @@
 - [x] Quality-gated fact cache per country/year, cleared on reports
 - [x] Waiting room with progress steps and mini quiz
 - [x] Claude prompt caching; quick fact on Haiku 5.5
-- [ ] Warm cache for US years 1975–2020 (every 5 years)
+- [x] Warm cache for US years 1975–2020 (every 5 years; 1975 and 2010 fell below the quality gate)
