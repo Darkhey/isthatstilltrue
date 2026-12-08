@@ -17,6 +17,12 @@ Is That Still True? uses AI to compare what was taught in school curricula with 
 - [Did Cleopatra live closer to the iPhone than the pyramids?](/facts/cleopatra-iphone-pyramids): A dated comparison with transparent calendar arithmetic and historical sources.
 - [Is glass a liquid?](/facts/is-glass-a-liquid): Amorphous solids, uneven old windows, and the room-temperature myth.
 - [Did Vikings wear horned helmets?](/facts/did-vikings-wear-horned-helmets): Surviving helmets, older ceremonial headgear, and the limits of the evidence.
+- [How many countries are there in the world?](/facts/how-many-countries-are-there): Why 195 is the usual answer and what South Sudan changed in 2011.
+- [What is the capital of Germany: Bonn or Berlin?](/facts/what-is-the-capital-of-germany): Bonn, reunification in 1990, and the move to Berlin.
+- [How many countries are in the EU?](/facts/how-many-countries-are-in-the-eu): 27 since Brexit, and how the number grew.
+- [Is Czechoslovakia still a country?](/facts/is-czechoslovakia-still-a-country): The 1993 Velvet Divorce into Czechia and Slovakia.
+- [What is Swaziland called now?](/facts/what-is-swaziland-called-now): The 2018 renaming to Eswatini.
+- [Is Burma now called Myanmar?](/facts/is-burma-now-myanmar): The 1989 name change and why both names are still used.
 
 ## Optional
 

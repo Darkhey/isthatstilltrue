@@ -63,11 +63,19 @@ export function FactArticleContent({ article, Action = StaticAction }: { article
   </>;
 }
 
+function relatedArticles(currentSlug?: string) {
+  if (!currentSlug) return factArticles;
+  const current = factArticles.find(article => article.slug === currentSlug);
+  const others = factArticles.filter(article => article.slug !== currentSlug);
+  const same = others.filter(article => article.category === current?.category);
+  return [...same, ...others.filter(article => article.category !== current?.category)].slice(0, 3);
+}
+
 export function FactArticleLinks({ currentSlug }: { currentSlug?: string }) {
   return <section className="border-t bg-card py-10 md:py-14">
     <div className="max-w-5xl mx-auto px-4">
       <h2 className="text-2xl md:text-3xl font-bold mb-6">{currentSlug ? 'Another fact worth questioning' : 'Wait, is that actually true?'}</h2>
-      <div className="grid sm:grid-cols-2 lg:grid-cols-3 gap-6">{factArticles.filter(article => article.slug !== currentSlug).map(article => <a key={article.slug} href={`/facts/${article.slug}`} className="group border rounded-lg overflow-hidden bg-background transition-colors hover:border-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">
+      <div className="grid sm:grid-cols-2 lg:grid-cols-3 gap-6">{relatedArticles(currentSlug).map(article => <a key={article.slug} href={`/facts/${article.slug}`} className="group border rounded-lg overflow-hidden bg-background transition-colors hover:border-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">
         <img src={article.image} alt={article.alt} width="1792" height="1008" loading="lazy" className="w-full aspect-[16/9] object-cover" />
         <div className="p-5"><p className="text-xs text-muted-foreground mb-2">{article.category}</p><h3 className="font-bold text-lg leading-snug group-hover:text-primary">{article.question}</h3><span className="inline-flex items-center gap-2 text-sm text-primary mt-4">Read the answer<ArrowRight className="h-4 w-4" /></span></div>
       </a>)}</div>

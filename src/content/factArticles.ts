@@ -99,6 +99,169 @@ export const factArticles: FactArticle[] = [
       ] },
     ],
   },
+  {
+    slug: 'how-many-countries-are-there', category: 'Politics & Borders', question: 'How many countries are there in the world?',
+    title: 'How Many Countries Are There in the World?', hook: 'The world map got a new country in 2011.',
+    answer: 'The most common answer is 195: the 193 member states of the United Nations plus the two UN observer states, the Holy See and Palestine. The newest UN member is South Sudan, which became independent in 2011.',
+    description: 'How many countries are there in the world? Why 195 is the common answer, what changed when South Sudan joined in 2011, and why counts differ.',
+    image: '/facts/countries.jpg', alt: 'Illustration of a world map with a new border drawn in East Africa',
+    sources: [
+      { label: 'Wikipedia — Member states of the United Nations', url: 'https://en.wikipedia.org/wiki/Member_states_of_the_United_Nations' },
+      { label: 'Wikipedia — South Sudan', url: 'https://en.wikipedia.org/wiki/South_Sudan' },
+      { label: 'Wikipedia — List of sovereign states', url: 'https://en.wikipedia.org/wiki/List_of_sovereign_states' },
+    ],
+    timeline: [
+      { label: 'South Sudan becomes independent', date: '9 July 2011', source: 1 },
+      { label: 'South Sudan joins the UN as its 193rd member', date: '14 July 2011', source: 0 },
+    ],
+    sections: [
+      { heading: 'Where does 195 come from?', paragraphs: [
+        { text: 'The United Nations has 193 member states. Two more, the Holy See and the State of Palestine, are non-member observer states. Adding them gives 195, the number most atlases and quiz answers use today.', sources: [0] },
+      ] },
+      { heading: 'What changed since you were at school?', paragraphs: [
+        { text: 'If you learned the count before 2011, your number is probably one too low. South Sudan split from Sudan after a 2011 referendum and was admitted to the UN within days, becoming its newest member.', sources: [0, 1] },
+        { text: 'Older school counts changed even more. The breakup of the Soviet Union and Yugoslavia in the early 1990s and the split of Czechoslovakia in 1993 added many new states in just a few years.', sources: [2] },
+      ] },
+      { heading: 'Why do different sources give different numbers?', paragraphs: [
+        { text: 'There is no single official world list. Places such as Kosovo and Taiwan are recognised by some governments but not others, so a count can be higher or lower depending on whose recognition you use. 195 is a convention, not a law of nature.', sources: [2] },
+      ] },
+    ],
+  },
+  {
+    slug: 'what-is-the-capital-of-germany', category: 'Politics & Borders', question: 'What is the capital of Germany: Bonn or Berlin?',
+    title: 'Bonn or Berlin? The Capital of Germany', hook: 'Your atlas may still say Bonn.',
+    answer: 'Berlin. Bonn was the seat of government of West Germany from 1949. After reunification on 3 October 1990, Berlin became the capital, and the parliament and most of the government moved there by 1999.',
+    description: 'Is the capital of Germany Bonn or Berlin? It is Berlin. Learn why Bonn was the capital of West Germany and when the government moved.',
+    image: '/facts/germany.jpg', alt: 'Illustration of the Berlin Reichstag dome with a government building in Bonn behind it',
+    sources: [
+      { label: 'Wikipedia — Bonn', url: 'https://en.wikipedia.org/wiki/Bonn' },
+      { label: 'Wikipedia — German reunification', url: 'https://en.wikipedia.org/wiki/German_reunification' },
+      { label: 'Wikipedia — Berlin/Bonn Act', url: 'https://en.wikipedia.org/wiki/Berlin/Bonn_Act' },
+    ],
+    timeline: [
+      { label: 'Bonn becomes the seat of government of West Germany', date: '1949', source: 0 },
+      { label: 'Germany reunifies, Berlin becomes the capital', date: '3 October 1990', source: 1 },
+      { label: 'Parliament votes to move to Berlin', date: '1991', source: 2 },
+      { label: 'Parliament starts working in Berlin', date: '1999', source: 2 },
+    ],
+    sections: [
+      { heading: 'Why did Bonn become the capital in the first place?', paragraphs: [
+        { text: 'After the Second World War, Germany was divided. Berlin lay deep inside East Germany, so West Germany chose the smaller city of Bonn as its provisional seat of government in 1949. Generations of students in the West learned Bonn as the answer.', sources: [0] },
+      ] },
+      { heading: 'When did Berlin take over?', paragraphs: [
+        { text: 'Germany reunified on 3 October 1990, and the reunification treaty named Berlin as the capital. Moving the government took longer: the parliament voted in 1991 to move, and it began working in Berlin in 1999.', sources: [1, 2] },
+      ] },
+      { heading: 'Does Bonn still matter?', paragraphs: [
+        { text: 'Yes. Under the Berlin/Bonn Act, Bonn kept the title of Federal City, and several federal ministries still have their main offices there. So the answer is Berlin, but Bonn never stopped being part of the government.', sources: [0, 2] },
+      ] },
+    ],
+  },
+  {
+    slug: 'how-many-countries-are-in-the-eu', category: 'Politics & Borders', question: 'How many countries are in the EU?',
+    title: 'How Many Countries Are in the EU?', hook: 'If you learned 28, you learned it before Brexit.',
+    answer: 'The European Union has 27 member countries. It had 28 from Croatia’s entry in 2013 until the United Kingdom left on 31 January 2020. Depending on when you went to school, you may have learned 12, 15, 25 or 27.',
+    description: 'How many countries are in the EU? 27 since Brexit in 2020. See how the number grew from 6 founders and why your school answer may be out of date.',
+    image: '/facts/eu.jpg', alt: 'Illustration of a circle of gold stars on blue with one star drifting away',
+    sources: [
+      { label: 'Wikipedia — Member state of the European Union', url: 'https://en.wikipedia.org/wiki/Member_state_of_the_European_Union' },
+      { label: 'Wikipedia — Enlargement of the European Union', url: 'https://en.wikipedia.org/wiki/Enlargement_of_the_European_Union' },
+      { label: 'Wikipedia — Brexit', url: 'https://en.wikipedia.org/wiki/Brexit' },
+    ],
+    timeline: [
+      { label: 'Six founding countries', date: '1957', source: 1 },
+      { label: '12 members', date: '1986', source: 1 },
+      { label: '15 members', date: '1995', source: 1 },
+      { label: '25 members', date: '2004', source: 1 },
+      { label: '28 members after Croatia joins', date: '2013', source: 1 },
+      { label: 'United Kingdom leaves, 27 members', date: '31 January 2020', source: 2 },
+    ],
+    sections: [
+      { heading: 'Why does everyone remember a different number?', paragraphs: [
+        { text: 'The EU and the communities before it have grown in waves. Six countries started it in the 1950s, and enlargements in 1973, 1981, 1986, 1995, 2004, 2007 and 2013 pushed the total to 28. Your school number depends on which wave you grew up in.', sources: [1] },
+      ] },
+      { heading: 'What did Brexit change?', paragraphs: [
+        { text: 'The United Kingdom voted to leave in a 2016 referendum and formally left on 31 January 2020. It was the first member state to leave, and it brought the total back down from 28 to 27.', sources: [2, 0] },
+      ] },
+      { heading: 'Is the EU the same as Europe or the eurozone?', paragraphs: [
+        { text: 'No. Several European countries, such as Norway and Switzerland, are not EU members, and not every EU member uses the euro. "How many countries are in Europe" and "how many use the euro" have different answers.', sources: [0] },
+      ] },
+    ],
+  },
+  {
+    slug: 'is-czechoslovakia-still-a-country', category: 'Politics & Borders', question: 'Is Czechoslovakia still a country?',
+    title: 'Is Czechoslovakia Still a Country?', hook: 'A country split in two without a single shot.',
+    answer: 'No. Czechoslovakia peacefully split into two countries, the Czech Republic (Czechia) and Slovakia, on 1 January 1993. The split is often called the Velvet Divorce.',
+    description: 'Is Czechoslovakia still a country? No. It split into Czechia and Slovakia on 1 January 1993. Here is what happened and what the countries are called now.',
+    image: '/facts/czech.jpg', alt: 'Illustration of an old map of Czechoslovakia splitting into two pieces',
+    sources: [
+      { label: 'Wikipedia — Dissolution of Czechoslovakia', url: 'https://en.wikipedia.org/wiki/Dissolution_of_Czechoslovakia' },
+      { label: 'Wikipedia — Czech Republic', url: 'https://en.wikipedia.org/wiki/Czech_Republic' },
+      { label: 'Wikipedia — Slovakia', url: 'https://en.wikipedia.org/wiki/Slovakia' },
+    ],
+    timeline: [
+      { label: 'Czechoslovakia dissolves into two countries', date: '1 January 1993', source: 0 },
+      { label: 'Short name "Czechia" registered with the UN', date: '2016', source: 1 },
+    ],
+    sections: [
+      { heading: 'What happened to Czechoslovakia?', paragraphs: [
+        { text: 'After the end of communist rule in 1989, Czech and Slovak politicians could not agree on how to share power. They negotiated a split, and at midnight on 1 January 1993 Czechoslovakia ceased to exist.', sources: [0] },
+        { text: 'The split happened without war or a referendum, which is why it is called the Velvet Divorce, echoing the Velvet Revolution of 1989.', sources: [0] },
+      ] },
+      { heading: 'What are the two countries called now?', paragraphs: [
+        { text: 'The western part is the Czech Republic, with Prague as its capital. Since 2016 it also uses the official short name Czechia. The eastern part is Slovakia, with Bratislava as its capital.', sources: [1, 2] },
+      ] },
+    ],
+  },
+  {
+    slug: 'what-is-swaziland-called-now', category: 'Politics & Borders', question: 'What is Swaziland called now?',
+    title: 'What Is Swaziland Called Now?', hook: 'Swaziland is gone from the map, the country isn’t.',
+    answer: 'Eswatini. King Mswati III announced in April 2018, on the 50th anniversary of independence, that the Kingdom of Swaziland would be called the Kingdom of Eswatini.',
+    description: 'What is Swaziland called now? Since 2018 the country is officially called Eswatini. Learn when and why the name changed.',
+    image: '/facts/eswatini.jpg', alt: 'Illustration of a southern African landscape next to an atlas page being relabeled',
+    sources: [
+      { label: 'Wikipedia — Eswatini', url: 'https://en.wikipedia.org/wiki/Eswatini' },
+      { label: 'Britannica — Eswatini', url: 'https://www.britannica.com/place/Eswatini' },
+    ],
+    timeline: [
+      { label: 'Independence from the United Kingdom', date: '1968', source: 0 },
+      { label: 'Name changed to Eswatini', date: 'April 2018', source: 0 },
+    ],
+    sections: [
+      { heading: 'Why did the name change?', paragraphs: [
+        { text: '"Eswatini" means "land of the Swazis" in the Swazi language. The king said the change marked 50 years of independence and avoided confusion with Switzerland, which visitors and officials mixed up surprisingly often.', sources: [0] },
+      ] },
+      { heading: 'Is it the same country?', paragraphs: [
+        { text: 'Yes. Only the name changed. Eswatini is a small landlocked kingdom between South Africa and Mozambique, and it remains one of the world’s last absolute monarchies.', sources: [0, 1] },
+      ] },
+    ],
+  },
+  {
+    slug: 'is-burma-now-myanmar', category: 'Politics & Borders', question: 'Is Burma now called Myanmar?',
+    title: 'Burma or Myanmar? What the Country Is Called', hook: 'One country, two names, and both are still used.',
+    answer: 'Officially, yes. In 1989 the military government changed the country’s English name from Burma to Myanmar, and the United Nations uses Myanmar. Some governments and media, including the United States government, have kept using Burma.',
+    description: 'Is Burma now called Myanmar? The name changed in 1989, but both names are still used. Learn why, and what happened to the capital.',
+    image: '/facts/myanmar.jpg', alt: 'Illustration of a golden pagoda beside an old atlas page with a crossed-out name',
+    sources: [
+      { label: 'Wikipedia — Names of Myanmar', url: 'https://en.wikipedia.org/wiki/Names_of_Myanmar' },
+      { label: 'Wikipedia — Myanmar', url: 'https://en.wikipedia.org/wiki/Myanmar' },
+      { label: 'Wikipedia — Naypyidaw', url: 'https://en.wikipedia.org/wiki/Naypyidaw' },
+    ],
+    timeline: [
+      { label: 'English name changed from Burma to Myanmar', date: '1989', source: 0 },
+      { label: 'Capital moves from Yangon to Naypyidaw', date: '2005–2006', source: 2 },
+    ],
+    sections: [
+      { heading: 'Why are there two names?', paragraphs: [
+        { text: 'In the Burmese language, "Myanmar" and "Bamar" (the root of "Burma") are related forms of the same name. When the military government made Myanmar the official English name in 1989, it also renamed the city of Rangoon to Yangon.', sources: [0] },
+      ] },
+      { heading: 'Why do some people still say Burma?', paragraphs: [
+        { text: 'Because the change was made by a military government without a public vote, some opposition groups and foreign governments refused to adopt it. Choosing a name has therefore often been read as a political signal, though many people now use the two interchangeably.', sources: [0] },
+      ] },
+      { heading: 'Did the capital change too?', paragraphs: [
+        { text: 'Yes. If you learned Rangoon or Yangon as the capital, that is also out of date. The government moved to the purpose-built city of Naypyidaw in 2005 and 2006.', sources: [2, 1] },
+      ] },
+    ],
+  },
 ];
 
 export function factArticleSchema(article: FactArticle) {
