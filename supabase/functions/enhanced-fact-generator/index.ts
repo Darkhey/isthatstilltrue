@@ -683,6 +683,7 @@ ${wikiContext}
 - What was this place called and who ruled it in ${fmt(year)}? (e.g. AD 100 "Germany" = Germanic tribes beyond the limes, or the Roman provinces Germania Superior/Inferior; 1800 = Holy Roman Empire, Prussia, German states.)
 - Who got an education there, how (Roman grammaticus, oral tradition, monastery school, Latin school, university, Gymnasium, apprenticeship), and which authorities they learned from.
 - Only use knowledge that EXISTED and CIRCULATED there by ${fmt(year)}.
+- No schools or written records there yet (e.g. the Americas, Australia or Northern Europe in early eras)? NEVER return an empty list. Instead show what a learned person of ${fmt(year)} would have been taught in the best-documented traditions of that time (Greek, Roman, Han Chinese, Indian, Maya…) and name that tradition in the fact, e.g. "Educated Romans of AD 100 were sure…". Treat Indigenous peoples' cultures and religions respectfully — never present them as "wrong"; prefer natural-science and geography beliefs.
 
 # ⛔ STEP 2 — ANACHRONISM CHECK (zero tolerance)
 For every fact, name the author, text or tradition it comes from and the year it was first documented → \`believedSince\`. It MUST be ≤ ${year}.
