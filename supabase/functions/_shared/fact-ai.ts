@@ -2,7 +2,7 @@
 export const CLAUDE_MODEL = "claude-opus-5-5";
 // Short one-liners use the fast model; long fact sets keep the strongest one.
 export const CLAUDE_FAST_MODEL = "claude-haiku-5-5";
-export const FACT_OUTPUT_BUDGETS = { enhanced: 10000, legacy: 8000, quick: 400 } as const;
+export const FACT_OUTPUT_BUDGETS = { enhanced: 10000, legacy: 8000, quick: 1500 } as const;
 const DEFAULT_MAX_TOKENS = 4000;
 
 export type ChatMessage = { role: "system" | "user" | "assistant"; content: string };
