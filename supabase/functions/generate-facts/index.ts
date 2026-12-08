@@ -1,11 +1,9 @@
+import { generateFactText, factGatewayFailure, FACT_OUTPUT_BUDGETS } from "../_shared/fact-ai.ts";
 import "https://deno.land/x/xhr@0.1.0/mod.ts";
 import { serve } from "https://deno.land/std@0.168.0/http/server.ts";
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2.39.3';
 
-const corsHeaders = {
-  'Access-Control-Allow-Origin': '*',
-  'Access-Control-Allow-Headers': 'authorization, x-client-info, apikey, content-type',
-};
+import { corsHeaders } from 'npm:@supabase/supabase-js@2/cors';
 
 // Wikipedia RAG helper for context retrieval
 async function getWikipediaContext(country: string, year: number): Promise<string> {
@@ -45,24 +43,6 @@ async function getWikipediaContext(country: string, year: number): Promise<strin
   } catch (error) {
     console.error('Wikipedia context error:', error);
     return 'No Wikipedia context available';
-  }
-}
-
-// Timeout wrapper for fetch requests
-async function fetchWithTimeout(url: string, options: any, timeoutMs: number = 25000) {
-  const controller = new AbortController();
-  const timeoutId = setTimeout(() => controller.abort(), timeoutMs);
-  
-  try {
-    const response = await fetch(url, {
-      ...options,
-      signal: controller.signal,
-    });
-    clearTimeout(timeoutId);
-    return response;
-  } catch (error) {
-    clearTimeout(timeoutId);
-    throw error;
   }
 }
 
@@ -112,10 +92,6 @@ serve(async (req) => {
 
     console.log('Cache miss, generating with RAG system...');
     
-    const lovableApiKey = Deno.env.get('LOVABLE_API_KEY');
-    if (!lovableApiKey) {
-      throw new Error('LOVABLE_API_KEY is not configured');
-    }
 
     // Fetch Wikipedia context for RAG
     console.log('Fetching Wikipedia context...');
@@ -126,45 +102,15 @@ serve(async (req) => {
     const prompt = generateEnhancedRAGPrompt(country, graduationYear, wikiContext, language);
     console.log('Making single Lovable AI call with RAG...');
     
-    const response = await fetchWithTimeout(
-      'https://ai.gateway.lovable.dev/v1/chat/completions',
-      {
-        method: 'POST',
-        headers: {
-          'Authorization': `Bearer ${lovableApiKey}`,
-          'Content-Type': 'application/json',
-        },
-        body: JSON.stringify({
-          model: 'google/gemini-2.5-flash',
-          messages: [
-            {
-              role: 'system',
-              content: 'You are an educational historian specializing in debunked school facts. Generate accurate, well-researched content based on Wikipedia sources and documented misconceptions.'
-            },
-            {
-              role: 'user',
-              content: prompt
-            }
-          ],
-          temperature: 0.2, // LOW temperature for accuracy
-          max_tokens: 3000,
-        })
-      },
-      25000
-    );
-
-    if (!response.ok) {
-      const errorText = await response.text();
-      console.error('Lovable AI error:', response.status, errorText);
-      throw new Error(`Lovable AI request failed: ${response.status}`);
-    }
-
-    const data = await response.json();
-    const rawContent = data.choices?.[0]?.message?.content;
-    
-    if (!rawContent) {
-      throw new Error('No content generated');
-    }
+    const rawContent = await generateFactText({
+      messages: [
+        { role: 'system', content: 'You are an educational historian specializing in debunked school facts. Generate accurate, well-researched content based on Wikipedia sources and documented misconceptions.' },
+        { role: 'user', content: prompt }
+      ],
+      temperature: 0.2,
+      max_tokens: FACT_OUTPUT_BUDGETS.legacy,
+      reasoning: { effort: 'none' },
+    });
 
     console.log('Generated content (first 200 chars):', rawContent.substring(0, 200) + '...');
     
@@ -226,6 +172,10 @@ serve(async (req) => {
     });
 
   } catch (error) {
+    const failure = factGatewayFailure(error);
+    if (failure) return new Response(JSON.stringify({ error: failure.error }), {
+      status: failure.status, headers: { ...corsHeaders, 'Content-Type': 'application/json' },
+    });
     console.error('Error in generate-facts:', error);
     
     // Emergency fallback

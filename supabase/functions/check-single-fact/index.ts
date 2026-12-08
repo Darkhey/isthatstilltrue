@@ -1,12 +1,9 @@
+import { generateFactText, factGatewayFailure } from "../_shared/fact-ai.ts";
 import "https://deno.land/x/xhr@0.1.0/mod.ts";
 import { serve } from "https://deno.land/std@0.168.0/http/server.ts";
 
-const corsHeaders = {
-  'Access-Control-Allow-Origin': '*',
-  'Access-Control-Allow-Headers': 'authorization, x-client-info, apikey, content-type',
-};
+import { corsHeaders } from 'npm:@supabase/supabase-js@2/cors';
 
-const LOVABLE_API_KEY = Deno.env.get('LOVABLE_API_KEY');
 
 interface FactCheckResult {
   isStillValid: boolean;
@@ -105,38 +102,13 @@ Examples of good explanations with sources:
 
 Be thorough and always include clickable source URLs in the explanation.`;
 
-    const response = await fetch('https://ai.gateway.lovable.dev/v1/chat/completions', {
-      method: 'POST',
-      headers: {
-        'Authorization': `Bearer ${LOVABLE_API_KEY}`,
-        'Content-Type': 'application/json',
-      },
-      body: JSON.stringify({
-        model: 'google/gemini-2.5-flash',
-        messages: [
-          { role: 'system', content: systemPrompt },
-          { role: 'user', content: `Please fact-check this statement and provide reliable sources with full URLs: "${trimmedStatement}"` }
-        ],
-      }),
+    const aiResponse = await generateFactText({
+      messages: [
+        { role: 'system', content: systemPrompt },
+        { role: 'user', content: `Please fact-check this statement and provide reliable sources with full URLs: "${trimmedStatement}"` }
+      ],
     });
 
-    if (!response.ok) {
-      const errorText = await response.text();
-      console.error('Lovable AI API error:', response.status, errorText);
-      
-      if (response.status === 429) {
-        throw new Error('Rate limit exceeded. Please try again in a moment.');
-      }
-      if (response.status === 402) {
-        throw new Error('AI credits exhausted. Please add credits to continue.');
-      }
-      
-      throw new Error(`AI API error: ${response.status}`);
-    }
-
-    const data = await response.json();
-    const aiResponse = data.choices[0].message.content;
-    
     console.log('Raw AI response:', aiResponse);
 
     // Parse the JSON response from AI
@@ -203,6 +175,10 @@ Be thorough and always include clickable source URLs in the explanation.`;
     });
 
   } catch (error) {
+    const failure = factGatewayFailure(error);
+    if (failure) return new Response(JSON.stringify({ error: failure.error }), {
+      status: failure.status, headers: { ...corsHeaders, 'Content-Type': 'application/json' },
+    });
     console.error('Error in fact check function:', error);
     return new Response(
       JSON.stringify({ 

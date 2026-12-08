@@ -1,10 +1,8 @@
+import { generateFactText, factGatewayFailure } from "../_shared/fact-ai.ts";
 import "https://deno.land/x/xhr@0.1.0/mod.ts";
 import { serve } from "https://deno.land/std@0.168.0/http/server.ts";
 
-const corsHeaders = {
-  'Access-Control-Allow-Origin': '*',
-  'Access-Control-Allow-Headers': 'authorization, x-client-info, apikey, content-type',
-};
+import { corsHeaders } from 'npm:@supabase/supabase-js@2/cors';
 
 function cleanJsonResponse(jsonString: string): string {
   let s = jsonString.trim();
@@ -149,8 +147,6 @@ serve(async (req) => {
     ).join('\n---\n');
 
     // Phase 3: Use AI to synthesize memories from real sources
-    const LOVABLE_API_KEY = Deno.env.get('LOVABLE_API_KEY');
-    if (!LOVABLE_API_KEY) throw new Error('LOVABLE_API_KEY is not set');
 
     const systemPrompt = `You are an expert researcher creating school memories based ONLY on verified Wikipedia sources provided below.
 
@@ -196,33 +192,12 @@ Return ONLY valid JSON (no markdown) with this structure:
 
     const userPrompt = `Create engaging, evidence-based school memories for "${schoolName}" in ${city}, ${country}, graduation year ${graduationYear}. Use ONLY the Wikipedia sources provided in the system prompt.`;
 
-    const aiResponse = await fetch('https://ai.gateway.lovable.dev/v1/chat/completions', {
-      method: 'POST',
-      headers: { 'Authorization': `Bearer ${LOVABLE_API_KEY}`, 'Content-Type': 'application/json' },
-      body: JSON.stringify({
-        model: 'google/gemini-2.5-flash',
-        messages: [
-          { role: 'system', content: systemPrompt },
-          { role: 'user', content: userPrompt },
-        ],
-      }),
+    const aiContent = await generateFactText({
+      messages: [
+        { role: 'system', content: systemPrompt },
+        { role: 'user', content: userPrompt },
+      ],
     });
-
-    if (!aiResponse.ok) {
-      const errText = await aiResponse.text();
-      console.error('AI error:', aiResponse.status, errText);
-      return new Response(JSON.stringify({ error: 'AI processing failed' }), {
-        status: 500, headers: { ...corsHeaders, 'Content-Type': 'application/json' },
-      });
-    }
-
-    const aiData = await aiResponse.json();
-    const aiContent = aiData.choices?.[0]?.message?.content;
-    if (!aiContent) {
-      return new Response(JSON.stringify({ error: 'No AI content' }), {
-        status: 500, headers: { ...corsHeaders, 'Content-Type': 'application/json' },
-      });
-    }
 
     let memories;
     try {
@@ -270,6 +245,10 @@ Return ONLY valid JSON (no markdown) with this structure:
     });
 
   } catch (e) {
+    const failure = factGatewayFailure(e);
+    if (failure) return new Response(JSON.stringify({ error: failure.error }), {
+      status: failure.status, headers: { ...corsHeaders, 'Content-Type': 'application/json' },
+    });
     console.error('Error:', e);
     return new Response(JSON.stringify({ error: e.message }), {
       status: 500, headers: { ...corsHeaders, 'Content-Type': 'application/json' },
