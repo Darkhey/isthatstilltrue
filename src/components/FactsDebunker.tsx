@@ -96,8 +96,8 @@ interface ShareableContent {
 }
 
 const countries = [
-  { value: "Germany", label: "Germany" },
   { value: "USA", label: "USA" },
+  { value: "Germany", label: "Germany" },
   { value: "Austria", label: "Austria" },
   { value: "Switzerland", label: "Switzerland" },
   { value: "France", label: "France" },
@@ -441,7 +441,7 @@ export const FactsDebunker = () => {
   const [copiedIndex, setCopiedIndex] = useState<number | null>(null);
   const [selectedCategory, setSelectedCategory] = useState<string | null>(null);
   const [isSchoolMode, setIsSchoolMode] = useState(false);
-  const [country, setCountry] = useState("Germany");
+  const [country, setCountry] = useState("USA");
   const [graduationYear, setGraduationYear] = useState("");
   const [schoolName, setSchoolName] = useState("");
   const [city, setCity] = useState("");
@@ -778,7 +778,7 @@ export const FactsDebunker = () => {
 
   const resetForm = () => {
     setStep(1);
-    setCountry("Germany");
+    setCountry("USA");
     setGraduationYear("");
     setSchoolName("");
     setCity("");

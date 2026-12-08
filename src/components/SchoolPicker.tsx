@@ -36,8 +36,8 @@ const schoolTypes = [
 ];
 
 const countries = [
-  { value: "Germany", label: "🇩🇪 Germany" },
   { value: "USA", label: "🇺🇸 United States" },
+  { value: "Germany", label: "🇩🇪 Germany" },
   { value: "United Kingdom", label: "🇬🇧 United Kingdom" },
   { value: "France", label: "🇫🇷 France" },
   { value: "Spain", label: "🇪🇸 Spain" },
