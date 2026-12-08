@@ -17,3 +17,4 @@
 - [x] Store and validate inquiries; enable owner email only if domain verification permits it.
 - [x] Test the engagement flow and inquiry delivery end to end.
 - [ ] Forward inquiries to info@ahansdampf.de — blocked until a sender domain is verified.
+- [x] Move all AI features to Claude Sonnet 5 with own key

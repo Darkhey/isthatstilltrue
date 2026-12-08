@@ -1,3 +1,4 @@
+import { generateFactText } from "../_shared/fact-ai.ts";
 import { serve } from "https://deno.land/std@0.168.0/http/server.ts";
 
 const corsHeaders = {
@@ -33,41 +34,25 @@ serve(async (req) => {
 
   try {
     const { language = "de" } = await req.json();
-    const LOVABLE_API_KEY = Deno.env.get("LOVABLE_API_KEY");
-    if (!LOVABLE_API_KEY) throw new Error("LOVABLE_API_KEY not configured");
 
     const prompt = language === "de"
       ? "Generiere 10 Quiz-Fragen auf Deutsch über veraltetes Schulwissen."
       : "Generate 10 quiz questions in English about outdated school knowledge.";
 
-    const response = await fetch("https://ai.gateway.lovable.dev/v1/chat/completions", {
-      method: "POST",
-      headers: {
-        Authorization: `Bearer ${LOVABLE_API_KEY}`,
-        "Content-Type": "application/json",
-      },
-      body: JSON.stringify({
-        model: "google/gemini-3-flash-preview",
-        messages: [
-          { role: "system", content: SYSTEM_PROMPT },
-          { role: "user", content: prompt },
-        ],
+    let content: string;
+    try {
+      content = await generateFactText({
+        messages: [{ role: "system", content: SYSTEM_PROMPT }, { role: "user", content: prompt }],
         temperature: 0.8,
-      }),
-    });
-
-    if (!response.ok) {
-      const t = await response.text();
-      console.error("AI error:", response.status, t);
+      });
+    } catch (err) {
+      console.error("AI error:", err);
       return new Response(JSON.stringify({ error: "Failed to generate quiz" }), {
         status: 500,
         headers: { ...corsHeaders, "Content-Type": "application/json" },
       });
     }
 
-    const data = await response.json();
-    const content = data.choices?.[0]?.message?.content || "[]";
-    
     // Parse JSON from response (handle markdown code blocks)
     let questions;
     try {

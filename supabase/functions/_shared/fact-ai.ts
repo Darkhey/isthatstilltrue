@@ -1,44 +1,91 @@
-import type {} from "./ai-gateway/models.d.ts";
-import { GatewayError, streamChatCompletion, type GeminiChatFields, type ChatEventByModel } from "npm:@lovable.dev/ai-gateway@0.1.22";
+// Server-only Claude boundary for all AI calls. Uses the project's own ANTHROPIC_API_KEY.
+export const CLAUDE_MODEL = "claude-sonnet-5";
+export const FACT_OUTPUT_BUDGETS = { enhanced: 10000, legacy: 8000, quick: 400 } as const;
+const DEFAULT_MAX_TOKENS = 4000;
 
-export const FACT_OUTPUT_BUDGETS = { enhanced: 4000, legacy: 3000, quick: 150 } as const;
+export type ChatMessage = { role: "system" | "user" | "assistant"; content: string };
+export type FactFields = {
+  messages: ChatMessage[];
+  temperature?: number;
+  max_tokens?: number;
+  reasoning?: { effort: "none" };
+};
 
-export async function collectFactText(events: AsyncIterable<ChatEventByModel["google/gemini-3.8-flash"]>): Promise<string> {
-  let text = "";
-  let completed = false;
-  for await (const event of events) {
-    if ("error" in event) throw new Error("AI generation failed before completion.");
-    for (const choice of event.choices) {
-      if (choice.delta.refusal) throw new Error("The AI declined this request.");
-      if (choice.finish_reason === "length") throw new Error("AI output reached its limit before completion.");
-      if (choice.finish_reason === "stop") completed = true;
-      text += choice.delta.content ?? "";
-    }
+export class ClaudeError extends Error {
+  constructor(public httpStatus: number, detail: string) { super(`Claude request failed (${httpStatus}): ${detail}`); }
+}
+
+export function toClaudeRequest(fields: FactFields, stream = false) {
+  const system = fields.messages.filter((m) => m.role === "system").map((m) => m.content).join("\n\n");
+  const body: Record<string, unknown> = {
+    model: CLAUDE_MODEL,
+    max_tokens: fields.max_tokens ?? DEFAULT_MAX_TOKENS,
+    messages: fields.messages.filter((m) => m.role !== "system").map((m) => ({ role: m.role, content: m.content })),
+  };
+  if (system) body.system = system;
+  // Sonnet 5 rejects `temperature`; sampling is model-controlled.
+  if (stream) body.stream = true;
+  return body;
+}
+
+export async function callClaude(body: Record<string, unknown>): Promise<Response> {
+  const key = Deno.env.get("ANTHROPIC_API_KEY");
+  if (!key) throw new ClaudeError(500, "ANTHROPIC_API_KEY is not configured");
+  const res = await fetch("https://api.anthropic.com/v1/messages", {
+    method: "POST",
+    headers: { "x-api-key": key, "anthropic-version": "2023-06-01", "content-type": "application/json" },
+    body: JSON.stringify(body),
+  });
+  if (!res.ok) {
+    const detail = await res.text();
+    console.error("Claude failure", res.status, detail.slice(0, 500));
+    throw new ClaudeError(res.status, detail.slice(0, 200));
   }
-  if (!completed) throw new Error("AI stream ended before completion.");
+  return res;
+}
+
+export function extractClaudeText(data: { content?: { type: string; text?: string }[]; stop_reason?: string }): string {
+  if (data.stop_reason === "max_tokens") throw new Error("AI output reached its limit before completion.");
+  if (data.stop_reason === "refusal") throw new Error("The AI declined this request.");
+  const text = (data.content ?? []).filter((b) => b.type === "text").map((b) => b.text ?? "").join("");
   if (!text.trim()) throw new Error("No content generated from AI");
   return text;
 }
 
-export async function generateFactText(fields: GeminiChatFields): Promise<string> {
-  try {
-    const stream = await streamChatCompletion({ ...fields, model: "google/gemini-3.8-flash" });
-    return await collectFactText(stream);
-  } catch (error) {
-    if (error instanceof GatewayError) {
-      console.error("Fact AI Gateway failure", {
-        code: error.code, httpStatus: error.httpStatus, outcome: error.outcome,
-        recovery: error.recovery, remote: error.remote, ids: error.ids,
-      });
-    }
-    throw error;
-  }
+export async function generateFactText(fields: FactFields): Promise<string> {
+  const res = await callClaude(toClaudeRequest(fields));
+  return extractClaudeText(await res.json());
 }
 
 export function factGatewayFailure(error: unknown): { error: string; status: number } | null {
-  if (!(error instanceof GatewayError)) return null;
-  if (error.httpStatus === 402) return { error: "AI credits exhausted. Please add credits to continue.", status: 402 };
-  if (error.httpStatus === 429) return { error: "Too many requests. Please wait before trying again.", status: 429 };
-  if (error.httpStatus === 403) return { error: "AI access is restricted. The workspace owner must restore access.", status: 403 };
+  if (!(error instanceof ClaudeError)) return null;
+  if (error.httpStatus === 429 || error.httpStatus === 529) return { error: "Too many requests. Please wait before trying again.", status: 429 };
+  if (error.httpStatus === 401 || error.httpStatus === 403) return { error: "AI access is not configured correctly.", status: 503 };
+  if (error.httpStatus === 400 && /credit/i.test(error.message)) return { error: "AI credits exhausted. Please add credits to continue.", status: 402 };
   return { error: "AI generation could not be completed. No automatic repeat was made.", status: 503 };
+}
+
+// Converts a Claude SSE stream into OpenAI-style chunks the existing chat client parses.
+export function claudeStreamToOpenAI(body: ReadableStream<Uint8Array>): ReadableStream<Uint8Array> {
+  const enc = new TextEncoder();
+  const dec = new TextDecoder();
+  let buf = "";
+  return body.pipeThrough(new TransformStream<Uint8Array, Uint8Array>({
+    transform(chunk, ctrl) {
+      buf += dec.decode(chunk, { stream: true });
+      const lines = buf.split("\n");
+      buf = lines.pop() ?? "";
+      for (const line of lines) {
+        if (!line.startsWith("data:")) continue;
+        try {
+          const ev = JSON.parse(line.slice(5).trim());
+          if (ev.type === "content_block_delta" && ev.delta?.type === "text_delta") {
+            ctrl.enqueue(enc.encode(`data: ${JSON.stringify({ choices: [{ index: 0, delta: { content: ev.delta.text } }] })}\n\n`));
+          } else if (ev.type === "message_stop") {
+            ctrl.enqueue(enc.encode("data: [DONE]\n\n"));
+          }
+        } catch { /* ignore partial */ }
+      }
+    },
+  }));
 }
