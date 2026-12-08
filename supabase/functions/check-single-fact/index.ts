@@ -18,10 +18,19 @@ interface FactCheckResult {
   }>;
 }
 
+// Strip sentence punctuation and unbalanced closing parentheses glued to a URL.
+export function cleanUrl(raw: string): string {
+  let url = raw.replace(/[.,;:!?'"]+$/, '');
+  while (url.endsWith(')') && (url.match(/\(/g) || []).length < (url.match(/\)/g) || []).length) {
+    url = url.slice(0, -1).replace(/[.,;:!?'"]+$/, '');
+  }
+  return url;
+}
+
 // Helper function to validate and extract URLs from text
 function extractValidUrls(text: string): Array<{title: string, url: string}> {
   const urlRegex = /https?:\/\/[^\s<>"{}|\\^`\[\]]+/g;
-  const urls = text.match(urlRegex) || [];
+  const urls = (text.match(urlRegex) || []).map(cleanUrl);
   
   return urls
     .filter(url => {
@@ -35,6 +44,7 @@ function extractValidUrls(text: string): Array<{title: string, url: string}> {
              url.includes('nature.com') ||
              url.includes('scholar.google.com');
     })
+    .filter((url, i, all) => all.indexOf(url) === i)
     .map(url => ({
       title: new URL(url).hostname.replace('www.', ''),
       url: url
