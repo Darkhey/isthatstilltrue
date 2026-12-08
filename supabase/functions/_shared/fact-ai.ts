@@ -1,5 +1,5 @@
 // Server-only Claude boundary for all AI calls. Uses the project's own ANTHROPIC_API_KEY.
-export const CLAUDE_MODEL = "claude-sonnet-5";
+export const CLAUDE_MODEL = "claude-opus-5-5";
 export const FACT_OUTPUT_BUDGETS = { enhanced: 10000, legacy: 8000, quick: 400 } as const;
 const DEFAULT_MAX_TOKENS = 4000;
 
@@ -23,7 +23,7 @@ export function toClaudeRequest(fields: FactFields, stream = false) {
     messages: fields.messages.filter((m) => m.role !== "system").map((m) => ({ role: m.role, content: m.content })),
   };
   if (system) body.system = system;
-  // Sonnet 5 rejects `temperature`; sampling is model-controlled.
+  // Claude 5 models reject `temperature`; sampling is model-controlled.
   if (stream) body.stream = true;
   return body;
 }
