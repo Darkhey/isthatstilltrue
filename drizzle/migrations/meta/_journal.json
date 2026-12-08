@@ -8,6 +8,13 @@
       "when": 1796723021668,
       "tag": "0000_create_domain_inquiries",
       "breakpoints": true
+    },
+    {
+      "idx": 1,
+      "version": "7",
+      "when": 1796726078825,
+      "tag": "0001_create_cached_facts",
+      "breakpoints": true
     }
   ]
 }

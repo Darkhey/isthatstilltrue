@@ -1,5 +1,7 @@
 // Server-only Claude boundary for all AI calls. Uses the project's own ANTHROPIC_API_KEY.
 export const CLAUDE_MODEL = "claude-opus-5-5";
+// Short one-liners use the fast model; long fact sets keep the strongest one.
+export const CLAUDE_FAST_MODEL = "claude-haiku-5-5";
 export const FACT_OUTPUT_BUDGETS = { enhanced: 10000, legacy: 8000, quick: 400 } as const;
 const DEFAULT_MAX_TOKENS = 4000;
 
@@ -9,6 +11,7 @@ export type FactFields = {
   temperature?: number;
   max_tokens?: number;
   reasoning?: { effort: "none" };
+  model?: string;
 };
 
 export class ClaudeError extends Error {
@@ -18,11 +21,12 @@ export class ClaudeError extends Error {
 export function toClaudeRequest(fields: FactFields, stream = false) {
   const system = fields.messages.filter((m) => m.role === "system").map((m) => m.content).join("\n\n");
   const body: Record<string, unknown> = {
-    model: CLAUDE_MODEL,
+    model: fields.model ?? CLAUDE_MODEL,
     max_tokens: fields.max_tokens ?? DEFAULT_MAX_TOKENS,
     messages: fields.messages.filter((m) => m.role !== "system").map((m) => ({ role: m.role, content: m.content })),
   };
-  if (system) body.system = system;
+  // Prompt caching: repeated system instructions are billed and processed cheaper.
+  if (system) body.system = [{ type: "text", text: system, cache_control: { type: "ephemeral" } }];
   // Claude 5 models reject `temperature`; sampling is model-controlled.
   if (stream) body.stream = true;
   return body;

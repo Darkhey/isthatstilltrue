@@ -3,7 +3,7 @@ import { extractClaudeText, toClaudeRequest, factGatewayFailure, ClaudeError } f
 
 Deno.test("system messages move to the system field", () => {
   const b = toClaudeRequest({ messages: [{ role: "system", content: "S" }, { role: "user", content: "U" }], temperature: 0.95, max_tokens: 150 });
-  assertEquals(b.system, "S");
+  assertEquals(b.system, [{ type: "text", text: "S", cache_control: { type: "ephemeral" } }]);
   assertEquals(b.messages, [{ role: "user", content: "U" }]);
   assertEquals(b.max_tokens, 150);
 });

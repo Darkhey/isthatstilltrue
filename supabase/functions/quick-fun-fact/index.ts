@@ -1,4 +1,4 @@
-import { generateFactText, factGatewayFailure, FACT_OUTPUT_BUDGETS } from "../_shared/fact-ai.ts";
+import { generateFactText, factGatewayFailure, FACT_OUTPUT_BUDGETS, CLAUDE_FAST_MODEL } from "../_shared/fact-ai.ts";
 
 import "https://deno.land/x/xhr@0.1.0/mod.ts";
 import { serve } from "https://deno.land/std@0.168.0/http/server.ts";
@@ -83,6 +83,7 @@ Keep it 1-2 sentences and historically accurate.`;
       ],
       temperature: 0.2,
       max_tokens: FACT_OUTPUT_BUDGETS.quick,
+      model: CLAUDE_FAST_MODEL,
       reasoning: { effort: 'none' },
     });
 

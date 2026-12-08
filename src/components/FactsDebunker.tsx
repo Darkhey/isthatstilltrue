@@ -22,6 +22,7 @@ import { HistoricalHeadlines } from "./HistoricalHeadlines";
 import { EnhancedProgressTracker } from "./EnhancedProgressTracker";
 import { LanguageSelector } from "./LanguageSelector";
 import { AnimatedLoader } from "./AnimatedLoader";
+import { FactWaitingRoom } from "./FactWaitingRoom";
 import { useLanguage } from "@/hooks/use-language";
 import { useSearchParams } from "react-router-dom";
 import { FactJourney } from "./FactJourney";
@@ -1214,9 +1215,7 @@ export const FactsDebunker = () => {
 
             <Accordion type="multiple" className="space-y-4">
               {showSkeletons ? (
-                Array.from({ length: 6 }, (_, index) => (
-                  <FactSkeleton key={`skeleton-${index}`} index={index} />
-                ))
+                <FactWaitingRoom year={graduationYear} />
               ) : (
                 facts
                   .filter(f => selectedCategory === null || f.category === selectedCategory)

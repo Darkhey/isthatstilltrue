@@ -18,3 +18,10 @@
 - [x] Test the engagement flow and inquiry delivery end to end.
 - [ ] Forward inquiries to info@ahansdampf.de — blocked until a sender domain is verified.
 - [x] Move all AI features to Claude Sonnet 5 with own key
+
+# Faster facts
+
+- [x] Quality-gated fact cache per country/year, cleared on reports
+- [x] Waiting room with progress steps and mini quiz
+- [x] Claude prompt caching; quick fact on Haiku 5.5
+- [ ] Warm cache for US years 1975–2020 (every 5 years)

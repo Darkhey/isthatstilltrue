@@ -1,3 +1,4 @@
+import { shouldCacheFacts } from './cache-gate.ts';
 import { generateFactText, factGatewayFailure, FACT_OUTPUT_BUDGETS } from "../_shared/fact-ai.ts";
 import "https://deno.land/x/xhr@0.1.0/mod.ts";
 import { serve } from "https://deno.land/std@0.168.0/http/server.ts";
@@ -268,6 +269,8 @@ async function assessFactQuality(fact: EnhancedFact, graduationYear: number, lan
 }
 
 // Main serve function
+const CACHE_TTL_DAYS = 120;
+
 serve(async (req) => {
   if (req.method === 'OPTIONS') {
     return new Response(null, { headers: corsHeaders });
@@ -288,8 +291,7 @@ serve(async (req) => {
     }
 
     const supabaseUrl = Deno.env.get('SUPABASE_URL')!;
-    const supabaseAnonKey = Deno.env.get('SUPABASE_ANON_KEY')!;
-    const supabase = createClient(supabaseUrl, supabaseAnonKey);
+    const supabase = createClient(supabaseUrl, Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!);
 
     // Check cache first - bypass cache when explicit seed is provided (regenerate)
     processingStage.current = 'cache_check';
@@ -301,11 +303,13 @@ serve(async (req) => {
       .select('*')
       .eq('country', country)
       .eq('graduation_year', graduationYear)
+      .gte('created_at', new Date(Date.now() - CACHE_TTL_DAYS * 86400000).toISOString())
       .maybeSingle();
 
     if (cachedData) {
       const cacheAge = Math.floor((Date.now() - new Date(cachedData.created_at).getTime()) / (1000 * 60 * 60 * 24));
       console.log(`✓ Cache hit! Age: ${cacheAge} days`);
+      await supabase.from('cached_facts').update({ hit_count: (cachedData.hit_count || 0) + 1 }).eq('id', cachedData.id);
       
       return new Response(JSON.stringify({
         facts: cachedData.facts_data,
@@ -563,14 +567,22 @@ ${existingHooks}
 
     // Cache results - only cache the "default" set (no seed), to keep regenerated variants ephemeral
     processingStage.current = 'caching';
-    if (!bypassCache) {
+    if (!bypassCache || shouldCacheFacts(finalFacts.length, avgQuality)) {
       try {
-        await supabase.from('cached_facts').insert({
-          country,
-          graduation_year: graduationYear,
-          facts_data: finalFacts,
-          education_system_problems: educationProblems
-        });
+        if (shouldCacheFacts(finalFacts.length, avgQuality)) {
+          const { error: cacheErr } = await supabase.from('cached_facts').upsert({
+            country,
+            graduation_year: graduationYear,
+            facts_data: finalFacts,
+            education_system_problems: educationProblems || [],
+            avg_quality: avgQuality,
+            hit_count: 0,
+            created_at: new Date().toISOString(),
+          }, { onConflict: 'country,graduation_year' });
+          if (cacheErr) throw cacheErr;
+        } else {
+          console.log(`⏭ Not cached: quality ${avgQuality.toFixed(2)} / ${finalFacts.length} facts below gate`);
+        }
         console.log('✓ Cached successfully');
       } catch (cacheError) {
         console.error('Cache error (non-critical):', cacheError);

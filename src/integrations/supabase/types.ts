@@ -14,6 +14,40 @@ export type Database = {
   }
   public: {
     Tables: {
+      cached_facts: {
+        Row: {
+          avg_quality: number
+          country: string
+          created_at: string
+          education_system_problems: NonNullable<Json>
+          facts_data: NonNullable<Json>
+          graduation_year: number
+          hit_count: number
+          id: string
+        }
+        ComputedFields: never
+        Insert: {
+          avg_quality?: number
+          country: string
+          created_at?: string
+          education_system_problems?: NonNullable<Json>
+          facts_data: NonNullable<Json>
+          graduation_year: number
+          hit_count?: number
+          id?: string
+        }
+        Update: {
+          avg_quality?: number
+          country?: string
+          created_at?: string
+          education_system_problems?: NonNullable<Json>
+          facts_data?: NonNullable<Json>
+          graduation_year?: number
+          hit_count?: number
+          id?: string
+        }
+        Relationships: []
+      }
       domain_inquiries: {
         Row: {
           created_at: string
