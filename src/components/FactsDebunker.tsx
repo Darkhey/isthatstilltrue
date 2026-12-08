@@ -6,7 +6,7 @@ import { Badge } from "@/components/ui/badge";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Accordion, AccordionContent, AccordionItem, AccordionTrigger } from "@/components/ui/accordion";
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/components/ui/collapsible";
-import { Loader2, AlertTriangle, BookOpen, Beaker, Atom, Zap, Clock, Globe, Monitor, ExternalLink, Lightbulb, GraduationCap, AlertCircle, ChevronDown, Flag, Shield, CheckCircle, Copy, Check, type LucideIcon } from "lucide-react";
+import { Loader2, AlertTriangle, BookOpen, Beaker, Atom, Zap, Clock, Globe, Monitor, ExternalLink, Lightbulb, GraduationCap, AlertCircle, ChevronDown, Flag, Shield, CheckCircle, Copy, Check, Bookmark, BookmarkCheck, type LucideIcon } from "lucide-react";
 import { useToast } from "@/hooks/use-toast";
 import { supabase } from "@/integrations/supabase/client";
 import { FactSkeleton } from "./FactSkeleton";
@@ -24,24 +24,9 @@ import { LanguageSelector } from "./LanguageSelector";
 import { AnimatedLoader } from "./AnimatedLoader";
 import { useLanguage } from "@/hooks/use-language";
 import { useSearchParams } from "react-router-dom";
-
-interface OutdatedFact {
-  category: string;
-  fact: string;
-  correction: string;
-  yearDebunked: number;
-  mindBlowingFactor: string;
-  sourceUrl?: string;
-  sourceName?: string;
-  qualityScore?: number;
-  confidenceLevel?: 'high' | 'medium' | 'low';
-  validation?: {
-    isValid: boolean;
-    confidenceScore: number;
-    sources: string[];
-    wikipediaContext?: string;
-  };
-}
+import { FactJourney } from "./FactJourney";
+import { useSavedFacts } from "@/hooks/use-saved-facts";
+import type { OutdatedFact } from "@/types/facts";
 
 interface EducationSystemProblem {
   problem: string;
@@ -437,6 +422,7 @@ const generateFunMessage = (year: number) => {
 export const FactsDebunker = () => {
   const { t } = useLanguage();
   const { toast } = useToast();
+  const { savedFacts, isFactSaved, toggleFact, removeFact } = useSavedFacts();
   const [isRegenerating, setIsRegenerating] = useState(false);
   const [copiedIndex, setCopiedIndex] = useState<number | null>(null);
   const [selectedCategory, setSelectedCategory] = useState<string | null>(null);
@@ -601,12 +587,12 @@ export const FactsDebunker = () => {
     setStep(2);
   };
 
-  const handleYearChange = (value: string) => {
+  const handleYearChange = useCallback((value: string) => {
     setGraduationYear(value);
     const message = generateFunMessage(parseInt(value));
     setFunMessage(message);
     setError(null);
-  };
+  }, []);
 
   const generateFacts = async (regenerateSeed?: number) => {
     if (!graduationYear || parseInt(graduationYear) < 1200 || parseInt(graduationYear) > new Date().getFullYear()) {
@@ -812,6 +798,22 @@ export const FactsDebunker = () => {
     setReportDialogOpen(true);
   };
 
+  const handleNextJourney = () => {
+    const currentYear = new Date().getFullYear();
+    const previousYear = Number.parseInt(graduationYear);
+    let nextYear = previousYear;
+
+    while (nextYear === previousYear) {
+      nextYear = 1960 + Math.floor(Math.random() * (currentYear - 1960 + 1));
+    }
+
+    setSelectedCategory(null);
+    setGraduationYear(String(nextYear));
+    setFunMessage(generateFunMessage(nextYear));
+    setQuickFunFact(null);
+    setPendingSurprise(true);
+  };
+
   return (
     <div className="min-h-screen bg-gradient-background">
       <div className="container mx-auto px-3 sm:px-4 py-6 sm:py-12">
@@ -888,12 +890,12 @@ export const FactsDebunker = () => {
               <CardHeader>
                 <CardTitle className="text-center text-lg sm:text-xl">Step 2: Enter Graduation Year</CardTitle>
                 <CardDescription className="text-center text-sm sm:text-base">
-                  <div className="break-words">
+                  <span className="block break-words">
                     {isSchoolMode 
                       ? `${schoolName} in ${city} • We'll research what happened during your graduation year`
                       : `${country} • We'll analyze your school curriculum from that era`
                     }
-                  </div>
+                  </span>
                 </CardDescription>
                 {!isSchoolMode && (
                   <div className="text-center mt-3">
@@ -1354,6 +1356,28 @@ export const FactsDebunker = () => {
                             <Button
                               variant="outline"
                               size="sm"
+                              onClick={() => {
+                                const wasSaved = isFactSaved(fact, country, graduationYear);
+                                toggleFact(fact, country, graduationYear);
+                                toast({
+                                  title: wasSaved ? "Fact removed" : "Fact saved",
+                                  description: wasSaved
+                                    ? "Removed from your collection on this device."
+                                    : "Added to your collection on this device.",
+                                });
+                              }}
+                              className="flex items-center gap-2"
+                            >
+                              {isFactSaved(fact, country, graduationYear) ? (
+                                <BookmarkCheck className="h-4 w-4 text-primary" />
+                              ) : (
+                                <Bookmark className="h-4 w-4" />
+                              )}
+                              {isFactSaved(fact, country, graduationYear) ? "Saved" : "Save fact"}
+                            </Button>
+                            <Button
+                              variant="outline"
+                              size="sm"
                               onClick={async () => {
                                 const sourceLine = fact.sourceUrl || fact.sourceName || '';
                                 const text = `📚 ${fact.category} — ${country}, ${graduationYear}\n\n${t("factTaughtIn")} ${graduationYear}:\n${fact.fact}\n\n${t("factWeKnowNow")}:\n${fact.correction}${fact.mindBlowingFactor ? `\n\n${t("whyItMatters")}\n${fact.mindBlowingFactor}` : ''}${sourceLine ? `\n\n${t("factSource")}: ${sourceLine}` : ''}\n\n— isthatstilltrue.com`;
@@ -1397,7 +1421,16 @@ export const FactsDebunker = () => {
                 })
               )}
             </Accordion>
-            
+
+            {!showSkeletons && facts.length > 0 && (
+              <FactJourney
+                savedFacts={savedFacts}
+                isExploring={isLoading || isRegenerating}
+                onExploreAnotherYear={handleNextJourney}
+                onRemoveFact={removeFact}
+              />
+            )}
+
             {!showSkeletons && (
               <div className="text-center mt-8">
                 <Button 

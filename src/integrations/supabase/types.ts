@@ -14,6 +14,34 @@ export type Database = {
   }
   public: {
     Tables: {
+      domain_inquiries: {
+        Row: {
+          created_at: string
+          domain: string
+          email: string
+          id: string
+          message: string
+          name: string
+        }
+        ComputedFields: never
+        Insert: {
+          created_at?: string
+          domain?: string
+          email: string
+          id?: string
+          message: string
+          name: string
+        }
+        Update: {
+          created_at?: string
+          domain?: string
+          email?: string
+          id?: string
+          message?: string
+          name?: string
+        }
+        Relationships: []
+      }
       fact_reports: {
         Row: {
           country: string

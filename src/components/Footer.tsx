@@ -6,6 +6,7 @@ import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
 import { SingleFactChecker } from "./SingleFactChecker";
 import { useLanguage } from "@/hooks/use-language";
+import { DomainInquiry } from "./DomainInquiry";
 
 const Footer = () => {
   const [isFactCheckerOpen, setIsFactCheckerOpen] = useState(false);
@@ -70,7 +71,8 @@ const Footer = () => {
           </div>
         </div>
 
-        <div className="mt-4 pt-4 border-t text-center text-sm text-muted-foreground">
+        <div className="mt-4 pt-4 border-t text-center text-sm text-muted-foreground space-y-3">
+          <DomainInquiry />
           <p>{t("copyright")}</p>
         </div>
       </div>

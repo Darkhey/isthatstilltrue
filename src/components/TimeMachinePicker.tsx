@@ -1,5 +1,5 @@
 
-import React, { useState, useEffect, useMemo } from 'react';
+import React, { useState, useEffect, useMemo, useRef } from 'react';
 import { WheelPicker, WheelPickerWrapper, WheelPickerOption } from '@/components/ui/wheel-picker';
 
 interface TimeMachinePickerProps {
@@ -109,13 +109,28 @@ const generateFunMessage = (year: number): string => {
   return "What an interesting year you've chosen! 🕰️";
 };
 
+const getYearParts = (value?: string) => {
+  const year = Number.parseInt(value || '');
+  if (!Number.isFinite(year) || year < 1 || year > new Date().getFullYear()) {
+    return { first: '19', last: '95' };
+  }
+  if (year < 100) {
+    return { first: '00', last: year.toString().padStart(2, '0') };
+  }
+  return {
+    first: Math.floor(year / 100).toString().padStart(2, '0'),
+    last: (year % 100).toString().padStart(2, '0'),
+  };
+};
+
 export const TimeMachinePicker: React.FC<TimeMachinePickerProps> = ({
   value,
   onValueChange,
   placeholder = "Select graduation year..."
 }) => {
-  const [firstTwoDigits, setFirstTwoDigits] = useState<string>('19');
-  const [lastTwoDigits, setLastTwoDigits] = useState<string>('95');
+  const [firstTwoDigits, setFirstTwoDigits] = useState<string>(() => getYearParts(value).first);
+  const [lastTwoDigits, setLastTwoDigits] = useState<string>(() => getYearParts(value).last);
+  const syncingFromValue = useRef(false);
   
   const currentYear = new Date().getFullYear();
   
@@ -184,32 +199,26 @@ export const TimeMachinePicker: React.FC<TimeMachinePickerProps> = ({
     }
   }, [firstTwoDigits, lastTwoDigits, currentYear]);
 
-  // Update parent when selection changes
+  // Sync an externally selected year before emitting any intermediate wheel state.
   useEffect(() => {
-    if (fullYear >= 1 && fullYear <= currentYear) {
-      onValueChange(fullYear.toString());
-    }
-  }, [fullYear, onValueChange, currentYear]);
-
-  // Initialize from existing value
-  useEffect(() => {
-    if (value) {
-      const yearValue = parseInt(value);
-      
-      if (yearValue >= 1 && yearValue <= currentYear) {
-        // Handle years 1-99
-        if (yearValue < 100) {
-          setFirstTwoDigits('00');
-          setLastTwoDigits(yearValue.toString().padStart(2, '0'));
-        } else {
-          const first = Math.floor(yearValue / 100).toString().padStart(2, '0');
-          const last = (yearValue % 100).toString().padStart(2, '0');
-          setFirstTwoDigits(first);
-          setLastTwoDigits(last);
-        }
-      }
-    }
+    if (!value) return;
+    const parts = getYearParts(value);
+    syncingFromValue.current = true;
+    setFirstTwoDigits(parts.first);
+    setLastTwoDigits(parts.last);
   }, [value, currentYear]);
+
+  // Update parent only for a genuine new selection, not while syncing an external year.
+  useEffect(() => {
+    const selectedYear = fullYear.toString();
+    if (syncingFromValue.current || selectedYear === value) {
+      syncingFromValue.current = false;
+      return;
+    }
+    if (fullYear >= 1 && fullYear <= currentYear) {
+      onValueChange(selectedYear);
+    }
+  }, [fullYear, onValueChange, currentYear, value]);
 
   const funMessage = generateFunMessage(fullYear);
 

@@ -9,3 +9,11 @@
 - [x] Research and write three source-backed question pages: Cleopatra, glass, and Viking helmets.
 - [x] Add individual search metadata, crawlable article content, homepage links, and sitemap entries.
 - [x] Verify page navigation, sources, and desktop/mobile layouts; save without publishing.
+
+# Engagement and domain inquiries
+
+- [x] Add a discovery journey with progress, saved facts, and a next-fact action.
+- [x] Add a footer domain-purchase inquiry form addressed to info@ahansdampf.de.
+- [x] Store and validate inquiries; enable owner email only if domain verification permits it.
+- [x] Test the engagement flow and inquiry delivery end to end.
+- [ ] Forward inquiries to info@ahansdampf.de — blocked until a sender domain is verified.
