@@ -1,3 +1,4 @@
+import { believedInTime, isModernEra, schoolWindow } from './era.ts';
 import { shouldCacheFacts } from './cache-gate.ts';
 import { generateFactText, factGatewayFailure, FACT_OUTPUT_BUDGETS } from "../_shared/fact-ai.ts";
 import "https://deno.land/x/xhr@0.1.0/mod.ts";
@@ -30,6 +31,7 @@ interface EnhancedFact {
   sourceName: string;
   qualityScore?: QualityMetrics;
   validated?: boolean;
+  believedSince?: number;
 }
 
 // Enhanced fetch with timeout and retry
@@ -367,8 +369,7 @@ If the answer to any question is "no", DO NOT include that fact.`;
           { role: 'system', content: systemPrompt },
           { role: 'user', content: prompt }
         ],
-        temperature: graduationYear < 1800 ? 0.2 : 0.95,
-        top_p: 0.95,
+                top_p: 0.95,
         max_tokens: FACT_OUTPUT_BUDGETS.enhanced,
         reasoning: { effort: 'none' },
       });
@@ -382,8 +383,8 @@ If the answer to any question is "no", DO NOT include that fact.`;
     let lastEducationProblems: any[] = [];
     let facts: EnhancedFact[] = await callAI(basePrompt);
 
-    // Diversity guard (skip for historical <1800 branch which doesn't enforce 8 buckets)
-    const isModernBranch = graduationYear >= 1800;
+    // Diversity guard (skip for historical (<1900) branch which doesn't enforce 8 buckets)
+    const isModernBranch = isModernEra(graduationYear);
     if (isModernBranch && facts.length >= 4) {
       const report = assessDiversity(facts);
       if (!report.diverse) {
@@ -430,6 +431,10 @@ Still exactly 8 facts, one per bucket where possible.`;
         }
         if (!fact.yearDebunked || fact.yearDebunked <= graduationYear) {
           console.log('✗ Rejected (invalid year):', fact.yearDebunked);
+          continue;
+        }
+        if (!isModernBranch && !believedInTime(fact.believedSince, graduationYear)) {
+          console.log('✗ Rejected (anachronistic, believedSince):', fact.believedSince);
           continue;
         }
         const hasValidSource = fact.sourceName &&
@@ -510,7 +515,7 @@ ${existingHooks}
 
     // Graceful fallback: backfill missing buckets from the verified pool,
     // ranked by (1) covers a missing bucket, (2) covers an under-represented bucket, (3) quality.
-    if (finalFacts.length < TARGET_COUNT) {
+    if (isModernBranch && finalFacts.length < TARGET_COUNT) {
       console.log(`⚠ Only ${finalFacts.length}/${TARGET_COUNT} after top-ups, backfilling from verified pool with coverage ranking`);
       const pool = generateEnhancedFallbackFacts(country, graduationYear, language);
 
@@ -659,69 +664,60 @@ function generateEnhancedRAGPrompt(country: string, year: number, wikiContext: s
     ? 'WICHTIG: Generiere ALLE Inhalte auf Deutsch. Antworte auf Deutsch.' 
     : 'IMPORTANT: Generate ALL content in English. Respond in English.';
   
-  const isHistoricalPeriod = year < 1800;
+  const isHistoricalPeriod = !isModernEra(year);
+  const win = schoolWindow(year);
   const varietyHint = seed ? `\n**VARIETY SEED:** ${seed} — produce a DIFFERENT angle than previous generations. Pick uncommon, lesser-known examples.\n` : '';
   
   if (isHistoricalPeriod) {
+    const fmt = (y: number) => (y <= 0 ? `${1 - y} BC` : `AD ${y}`);
     return `${languageInstruction}
+${varietyHint}
+**The idea:** Someone finished their education in ${fmt(year)} in the region that is today ${country}. Their learning years were roughly ${fmt(win.from)}–${fmt(win.to)}. Show 8 things they would REALLY have learned or been told as true back then — and what we know now.
 
-**Task:** Research and document 8 REAL educational beliefs and teachings from ${year} in ${country} that are now known to be incorrect, using VERIFIABLE historical sources.
+Research this carefully. Think like a historian before you write.
 
 **Wikipedia Research Context:**
 ${wikiContext}
 
-**CRITICAL REQUIREMENTS FOR HISTORICAL PERIODS (${year}):**
-- Focus on ACTUAL beliefs, teachings, and knowledge from ${year}
-- Reference REAL historical educational practices (monastery schools, Latin schools, apprenticeships)
-- Use VERIFIABLE URLs from trusted academic sources:
-  * Wikipedia: https://en.wikipedia.org/wiki/[Article_Title]
-  * Britannica: https://www.britannica.com/topic/[Topic]
-  * Educational institutions: university websites (.edu)
-  * Archive.org: https://archive.org/details/[Historical_Document]
-  * Academic sources: jstor.org, nature.com, science.org
-- For medieval/early modern periods: focus on cosmology, medicine, natural philosophy, alchemy, etc.
-- Include genuine historical texts or practices (e.g., Aristotelian physics, humoral theory, etc.)
-- DO NOT use modern misconceptions retrofitted to old periods
-- DO NOT reference "hypothetical textbooks" or invented sources
+# 🧭 STEP 1 — WHO WAS THIS PERSON? (think, don't output)
+- What was this place called and who ruled it in ${fmt(year)}? (e.g. AD 100 "Germany" = Germanic tribes beyond the limes, or the Roman provinces Germania Superior/Inferior; 1800 = Holy Roman Empire, Prussia, German states.)
+- Who got an education there, how (Roman grammaticus, oral tradition, monastery school, Latin school, university, Gymnasium, apprenticeship), and which authorities they learned from.
+- Only use knowledge that EXISTED and CIRCULATED there by ${fmt(year)}.
 
-**SOURCE REQUIREMENTS:**
-- Every fact MUST cite a real URL from a trusted academic source
-- sourceName should be the actual URL (e.g., "https://www.britannica.com/science/Four-humours")
-- Research medieval/historical education for the time period
-- Focus on documented historical beliefs from that era
+# ⛔ STEP 2 — ANACHRONISM CHECK (zero tolerance)
+For every fact, name the author, text or tradition it comes from and the year it was first documented → \`believedSince\`. It MUST be ≤ ${year}.
+- AD 100 → Aristotle, Pliny the Elder, Hippocrates, Ptolemy's predecessors, Roman religion — YES. Galen (wrote after AD 160), Ptolemy's Almagest (~AD 150), Christianity as state teaching, Middle Ages — NO.
+- 1800 → Newton, Linnaeus, phlogiston, miasma, spontaneous generation, the Earth being ~6,000 years old — YES. Darwin, germ theory, Mendeleev — NO (those are the CORRECTIONS, not the beliefs).
+- Never use modern school myths (tongue map, 10% of brain, horned Vikings, Columbus flat Earth) — those did not exist yet.
 
-**EXAMPLE for year ${year}:**
-{
-  "category": "Medicine",
-  "fact": "In ${year}, medical students in ${country} learned the theory of four humors (blood, phlegm, yellow bile, black bile) as the foundation of all disease diagnosis and treatment, based on Galenic medicine that dominated European medical education for over 1,000 years.",
-  "correction": "Modern medicine understands disease through germ theory, genetics, and biochemistry rather than bodily humors. The humoral theory has no scientific basis.",
-  "yearDebunked": 1858,
-  "mindBlowingFactor": "For over a millennium, European physicians treated patients by bloodletting and purging to 'balance humors' - causing more harm than good in most cases.",
-  "sourceName": "https://www.britannica.com/science/Four-humours"
-}
+# 🎯 STEP 3 — MAKE IT MIND-BLOWING
+Mix the 8 facts across: the sky & Earth, the human body & medicine, animals & nature, geography & the known world, history & origins, numbers & measurement, language & writing, everyday life & society. One per theme.
+- \`fact\` = ONE punchy hook, ≤25 words, like the chatbot would say it: "The Earth sits motionless at the centre of everything — the Sun goes around us." No "In ${year}, students learned…" opener. No two facts start with the same word.
+- \`correction\` = 2-3 short friendly sentences: what we know now and who/when changed it. Explain to a curious 14-year-old.
+- \`mindBlowingFactor\` = ONE sentence ≤20 words, ideally linking their world to ours.
 
-**OUTPUT FORMAT (NO markdown, NO code blocks, PURE JSON):**
+# 📚 SOURCES
+\`sourceName\` = a real URL about that belief from wikipedia.org, britannica.com, .edu, .gov, archive.org, jstor.org, nature.com, science.org, scholar.google.com or books.google.com. If you are not sure a page exists, use the main Wikipedia article for the concept.
+
+# 📤 OUTPUT (PURE JSON, no markdown)
 {
   "facts": [
     {
-      "category": "Medicine|Natural Philosophy|Cosmology|Geography|History",
-      "fact": "In ${year}, [specific type of students/scholars] in ${country} learned [actual historical belief with specific details about the teaching context]",
-      "correction": "[Modern scientific understanding]",
-      "yearDebunked": [realistic year when this was scientifically debunked],
-      "mindBlowingFactor": "[Historical impact and how long this belief persisted]",
-      "sourceName": "https://[trusted-source].com/[Path_To_Article]"
+      "category": "Science|History|Geography|Health|Nature|Math|Language|Culture",
+      "fact": "[punchy hook]",
+      "correction": "[what we know now]",
+      "yearDebunked": [year it was overturned, between ${year + 1} and ${currentYear}],
+      "believedSince": [year this belief was first documented, ≤ ${year}; negative for BC],
+      "mindBlowingFactor": "[one sentence]",
+      "sourceName": "https://..."
     }
   ],
   "educationProblems": [
-    {
-      "problem": "Historical limitation of educational system in ${year}",
-      "description": "Specific details about how knowledge was transmitted and why errors persisted",
-      "impact": "Historical scope of this educational practice"
-    }
+    { "problem": "[how education worked there in ${fmt(year)}]", "description": "[why errors persisted]", "impact": "[plain-language impact]" }
   ]
 }
 
-**GENERATE EXACTLY 8 HISTORICALLY ACCURATE FACTS WITH REAL URLS FROM TRUSTED SOURCES.**`;
+**Exactly 8 facts. Every one passes the anachronism check. Fewer real facts beat any invented one.**`;
   }
   
   return `${languageInstruction}
@@ -1012,6 +1008,7 @@ function generateEnhancedFallbackFacts(country: string, graduationYear: number, 
     }
   ];
 
-  // Return the full pool; caller ranks by coverage + quality
-  return misconceptions;
+  // Each pool myth only existed from a certain year; never offer it earlier.
+  const earliest = [1700, 1600, 1901, 1932, 1900, 1828, 1981, 1800, 1762, 1876];
+  return misconceptions.filter((_, i) => graduationYear >= (earliest[i] ?? 0));
 }
