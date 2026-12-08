@@ -9,6 +9,7 @@ import { Button } from "@/components/ui/button";
 import { SEOHead } from "@/components/SEOHead";
 import Footer from "@/components/Footer";
 import { useLanguage } from "@/hooks/use-language";
+import { FactArticleLinks } from "@/components/facts/FactArticleContent";
 
 const FAQ_ITEMS: { q: string; a: string }[] = [
   { q: "What is 'Is That Still True?' and how does it work?", a: "Is That Still True? reveals how scientific understanding and commonly taught facts have evolved. Select your graduation year and country to discover what was taught as fact that has since been updated, with verifiable sources." },
@@ -83,6 +84,8 @@ const Index = () => {
         </section>
 
         <MindBlowingFacts />
+
+        <FactArticleLinks />
 
         <FAQSection />
         <EducationalResources />

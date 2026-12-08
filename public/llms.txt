@@ -12,6 +12,12 @@ Is That Still True? uses AI to compare what was taught in school curricula with 
 - [How It Works](/how-it-works): Four-step explanation of the AI research pipeline.
 - [About](/about): Mission and team behind Is That Still True?
 
+## Source-backed fact questions
+
+- [Did Cleopatra live closer to the iPhone than the pyramids?](/facts/cleopatra-iphone-pyramids): A dated comparison with transparent calendar arithmetic and historical sources.
+- [Is glass a liquid?](/facts/is-glass-a-liquid): Amorphous solids, uneven old windows, and the room-temperature myth.
+- [Did Vikings wear horned helmets?](/facts/did-vikings-wear-horned-helmets): Surviving helmets, older ceremonial headgear, and the limits of the evidence.
+
 ## Optional
 
 - [Privacy Policy](/privacy)

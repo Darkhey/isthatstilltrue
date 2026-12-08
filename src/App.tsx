@@ -14,6 +14,7 @@ import About from "./pages/About";
 import HowItWorks from "./pages/HowItWorks";
 import AskBot from "./pages/AskBot";
 import Quiz from "./pages/Quiz";
+import FactArticle from "./pages/FactArticle";
 
 const queryClient = new QueryClient();
 
@@ -26,6 +27,7 @@ const App = () => (
         <Routes>
           <Route path="/" element={<Index />} />
           <Route path="/fact/:slug" element={<SharedFact />} />
+          <Route path="/facts/:slug" element={<FactArticle />} />
           <Route path="/school/:slug" element={<SchoolMemoryShare />} />
           <Route path="/ask" element={<AskBot />} />
           <Route path="/quiz" element={<Quiz />} />
