@@ -1,6 +1,6 @@
 import { FactsDebunker } from "@/components/FactsDebunker";
 import { MindBlowingFacts } from "@/components/MindBlowingFacts";
-import { FAQSection } from "@/components/FAQSection";
+import { FAQSection, FAQ_ITEMS } from "@/components/FAQSection";
 import { EducationalResources } from "@/components/EducationalResources";
 import { FloatingBackground } from "@/components/FloatingBackground";
 import { Link } from "react-router-dom";
@@ -10,14 +10,6 @@ import { SEOHead } from "@/components/SEOHead";
 import Footer from "@/components/Footer";
 import { useLanguage } from "@/hooks/use-language";
 import { FactArticleLinks } from "@/components/facts/FactArticleContent";
-
-const FAQ_ITEMS: { q: string; a: string }[] = [
-  { q: "What is 'Is That Still True?' and how does it work?", a: "Is That Still True? reveals how scientific understanding and commonly taught facts have evolved. Select your graduation year and country to discover what was taught as fact that has since been updated, with verifiable sources." },
-  { q: "Why do facts change over time?", a: "Scientific knowledge evolves as new methods, technology, and data emerge. What seemed established decades ago may be revised as understanding deepens." },
-  { q: "Are the facts on this website accurate and verified?", a: "Yes. Every fact links to reputable sources including Wikipedia, Encyclopedia Britannica, .edu and .gov domains, JSTOR, Nature, and Google Scholar." },
-  { q: "Can I use this for educational purposes?", a: "Absolutely. It's a great resource for demonstrating the scientific method, critical thinking, and how knowledge evolves." },
-  { q: "How far back in history can I explore?", a: "You can explore historical perspectives dating back to year 1 CE." },
-];
 
 const Index = () => {
   const { t } = useLanguage();
@@ -35,7 +27,12 @@ const Index = () => {
   return (
     <div className="min-h-screen flex flex-col relative">
       <FloatingBackground />
-      <SEOHead url="https://isthatstilltrue.com/" jsonLd={faqJsonLd} />
+      <SEOHead
+        title="U.S. School Facts That Aren't True"
+        description="Things you learned in school that aren't true, explored by U.S. graduation year. Get sourced corrections in science, history, and more."
+        url="https://isthatstilltrue.com/"
+        jsonLd={faqJsonLd}
+      />
       <main className="flex-1 relative z-10">
         <FactsDebunker />
 
