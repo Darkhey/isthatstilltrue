@@ -1313,6 +1313,12 @@ export const FactsDebunker = () => {
                             </p>
                           </div>
 
+                          {(fact as any).whyThisPlaceAndTime && (
+                            <p className="text-xs text-muted-foreground italic break-words">
+                              📍 {(fact as any).whyThisPlaceAndTime}
+                            </p>
+                          )}
+
                           {fact.mindBlowingFactor && (
                             <div className="bg-gradient-to-br from-amber-500/10 to-primary/10 border-2 border-amber-500/30 rounded-lg p-4 shadow-sm">
                               <h4 className="font-bold text-foreground mb-2 flex items-center gap-2 text-base">

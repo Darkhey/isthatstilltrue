@@ -1,5 +1,6 @@
 import { believedInTime, isModernEra, schoolWindow } from './era.ts';
 import { shouldCacheFacts } from './cache-gate.ts';
+import { isLocal, debunkedAfterSchoolStart, repeatCount, MAX_REPEATS, MIN_LOCAL_FACTS } from './locality.ts';
 import { generateFactText, factGatewayFailure, FACT_OUTPUT_BUDGETS } from "../_shared/fact-ai.ts";
 import "https://deno.land/x/xhr@0.1.0/mod.ts";
 import { serve } from "https://deno.land/std@0.168.0/http/server.ts";
@@ -32,6 +33,7 @@ interface EnhancedFact {
   qualityScore?: QualityMetrics;
   validated?: boolean;
   believedSince?: number;
+  whyThisPlaceAndTime?: string;
 }
 
 // Enhanced fetch with timeout and retry
@@ -236,7 +238,7 @@ function assessDiversity(facts: { category: string }[]): DiversityReport {
 }
 
 // Assess fact quality
-async function assessFactQuality(fact: EnhancedFact, graduationYear: number, language: string): Promise<QualityMetrics> {
+async function assessFactQuality(fact: EnhancedFact, graduationYear: number, language: string, country = ''): Promise<QualityMetrics> {
   const currentYear = new Date().getFullYear();
   
   // 1. Accuracy (via Wikipedia validation)
@@ -244,9 +246,10 @@ async function assessFactQuality(fact: EnhancedFact, graduationYear: number, lan
   const accuracy = validation.confidence;
   
   // 2. Specificity (has specific year, country, details)
-  const hasYear = /\d{4}/.test(fact.fact);
-  const hasSpecificDetails = fact.fact.length > 80 && fact.fact.split(' ').length > 12;
-  const specificity = (hasYear ? 0.5 : 0) + (hasSpecificDetails ? 0.5 : 0);
+  const hasYear = /\d{4}/.test(`${fact.fact} ${fact.correction}`);
+  const local = country ? isLocal(fact, country) : false;
+  const hasWhy = !!fact.whyThisPlaceAndTime && fact.whyThisPlaceAndTime.length > 20;
+  const specificity = (local ? 0.5 : 0) + (hasWhy ? 0.25 : 0) + (hasYear ? 0.25 : 0);
   
   // 3. Verifiability (has source, correction is detailed)
   const hasSource = fact.sourceName && fact.sourceName.length > 5;
@@ -335,7 +338,16 @@ serve(async (req) => {
 
     // Generate facts with enhanced RAG prompt
     processingStage.current = 'ai_generation';
-    const basePrompt = generateEnhancedRAGPrompt(country, graduationYear, wikiContext, language, seed);
+    // Facts already used by other stored sets: avoid repeating the same myths everywhere.
+    let otherSets: string[][] = [];
+    if (isModernEra(graduationYear)) {
+      const { data: others } = await supabase.from('cached_facts').select('country, graduation_year, facts_data').limit(60);
+      otherSets = (others || [])
+        .filter((o: any) => !(o.country === country && o.graduation_year === graduationYear))
+        .map((o: any) => (Array.isArray(o.facts_data) ? o.facts_data : []).map((f: any) => String(f.fact || '')));
+    }
+    const avoidList = [...new Set(otherSets.flat())].slice(0, 80);
+    const basePrompt = generateEnhancedRAGPrompt(country, graduationYear, wikiContext, language, seed, avoidList);
     console.log('✓ Making Lovable AI call with RAG...');
     
     const systemPrompt = `You are an expert educational historian specializing in debunked school facts.
@@ -429,7 +441,7 @@ Still exactly 8 facts, one per bucket where possible.`;
           console.log('✗ Rejected (too short):', fact.fact?.substring(0, 50));
           continue;
         }
-        if (!fact.yearDebunked || fact.yearDebunked <= graduationYear) {
+        if (!fact.yearDebunked || !debunkedAfterSchoolStart(fact.yearDebunked, graduationYear)) {
           console.log('✗ Rejected (invalid year):', fact.yearDebunked);
           continue;
         }
@@ -455,7 +467,11 @@ Still exactly 8 facts, one per bucket where possible.`;
           console.log('✗ Rejected (invalid or untrusted source):', fact.sourceName);
           continue;
         }
-        const quality = await assessFactQuality(fact, graduationYear, language);
+        if (isModernBranch && repeatCount(fact.fact, otherSets) > MAX_REPEATS) {
+          console.log('✗ Rejected (used in too many other sets):', fact.fact.substring(0, 50));
+          continue;
+        }
+        const quality = await assessFactQuality(fact, graduationYear, language, country);
         fact.qualityScore = quality;
         fact.validated = quality.overall > 0.5;
         if (quality.overall >= 0.5) {
@@ -658,7 +674,7 @@ function getErrorSuggestion(stage: string): string {
   return suggestions[stage] || 'Temporary issue. Please retry.';
 }
 
-function generateEnhancedRAGPrompt(country: string, year: number, wikiContext: string, language: string, seed?: number): string {
+function generateEnhancedRAGPrompt(country: string, year: number, wikiContext: string, language: string, seed?: number, avoidList: string[] = []): string {
   const currentYear = new Date().getFullYear();
   const languageInstruction = language === 'de' 
     ? 'WICHTIG: Generiere ALLE Inhalte auf Deutsch. Antworte auf Deutsch.' 
@@ -723,7 +739,15 @@ Mix the 8 facts across: the sky & Earth, the human body & medicine, animals & na
   
   return `${languageInstruction}
 ${varietyHint}
-**Task:** Generate 8 mind-blowing facts that students in ${country} learned around ${year} which are now known to be wrong, oversimplified, or completely outdated.
+**Task:** Someone was in school in ${country} from about ${win.from} to ${year}. Generate 8 mind-blowing things THEY were taught during exactly those years that are now known to be wrong, oversimplified, or outdated.
+
+# 📍 PLACE AND TIME FIRST (NON-NEGOTIABLE)
+- At least ${MIN_LOCAL_FACTS} of the 8 facts must be specific to ${country}: its own curriculum and textbooks, national history as it was told then, its maps and borders, its language and spelling rules, its official health/nutrition advice, its famous national claims, its technology and daily life.
+- Name ${country} or its people in the fact or the correction for those local facts.
+- At most 2 facts may be worldwide classics, and only if they were really taught in ${country} in ${win.from}–${year}.
+- Think about what defined ${country} in ${win.from}–${year} (politics, wars, inventions, reforms, scandals) and what classroom knowledge from that decade later changed.
+- yearDebunked must be after ${year}. Nothing that was already corrected before these school years.
+- Two people choosing different countries or decades must get clearly different facts.
 
 **Wikipedia Research Context:**
 ${wikiContext}
@@ -772,10 +796,13 @@ Think of how a friendly fact-checker would surprise someone at a party. Each fac
 
 **The \`mindBlowingFactor\` field** = ONE sentence (≤20 words) finishing the thought "💡 Why this still matters today: ..."
 
-# 🚫 BANNED CLICHÉS (only use if you find a genuinely fresh angle)
+${avoidList.length ? `# ♻️ ALREADY USED FOR OTHER COUNTRIES/YEARS — do NOT repeat these myths:
+${avoidList.map(f => `- ${f.slice(0, 90)}`).join('\n')}
+
+` : ''}# 🚫 BANNED CLICHÉS (only use if you find a genuinely fresh angle)
 bats are blind • tongue taste map • Great Wall visible from space • Vikings horned helmets • H. pylori/ulcers from stress • seasons caused by Earth-Sun distance • 10% of brain • Napoleon was short • Columbus proved Earth round • goldfish 3-second memory • bulls hate red
 
-Better territory: outdated Pluto status, dinosaur reclassifications (Brontosaurus), changing continent counts, Soviet/Yugoslav-era maps, food-pyramid reversals, cholesterol/eggs flip, retracted nutrition science, dropped grammar rules, debunked psychology (left-brain/right-brain), reclassified species, etc.
+The style examples above set the TONE only; never reuse their topics. Find topics in ${country}'s own classrooms of ${win.from}–${year}.
 
 # 📚 SOURCES
 Every \`sourceName\` MUST be a real, clickable URL from: wikipedia.org, britannica.com, .edu, .gov, archive.org, jstor.org, nature.com, science.org, scholar.google.com, books.google.com.
@@ -789,7 +816,8 @@ Every \`sourceName\` MUST be a real, clickable URL from: wikipedia.org, britanni
       "correction": "[2-3 short conversational sentences explaining what we know now and roughly when/why it changed. No jargon.]",
       "yearDebunked": [year between ${year + 1} and ${currentYear}],
       "mindBlowingFactor": "[ONE sentence ≤20 words: why this still matters today]",
-      "sourceName": "https://[trusted-source]/[real-article-path]"
+      "sourceName": "https://[trusted-source]/[real-article-path]",
+      "whyThisPlaceAndTime": "[ONE short sentence ≤25 words: why this was taught in ${country} during ${win.from}–${year}]"
     }
   ],
   "educationProblems": [
