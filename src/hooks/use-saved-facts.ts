@@ -14,21 +14,27 @@ const savedFactSchema = z.object({
   mindBlowingFactor: z.string().max(3000),
   sourceUrl: z.string().url().max(2000).optional(),
   sourceName: z.string().max(500).optional(),
-  qualityScore: z.number().min(0).max(1).optional(),
+  qualityScore: z.preprocess(
+    (v) => (v && typeof v === "object" && "overall" in v ? (v as { overall: unknown }).overall : v),
+    z.number().min(0).max(1).optional(),
+  ).catch(undefined),
   confidenceLevel: z.enum(["high", "medium", "low"]).optional(),
   country: z.string().min(1).max(100),
   graduationYear: z.string().regex(/^\d{1,4}$/),
   savedAt: z.string().datetime(),
 });
 
-const savedFactsSchema = z.array(savedFactSchema).max(MAX_SAVED_FACTS);
-
 const readSavedFacts = (): SavedFact[] => {
   try {
     const stored = localStorage.getItem(STORAGE_KEY);
     if (!stored) return [];
-    const parsed = savedFactsSchema.safeParse(JSON.parse(stored));
-    return parsed.success ? parsed.data as SavedFact[] : [];
+    const raw: unknown = JSON.parse(stored);
+    if (!Array.isArray(raw)) return [];
+    // Keep every valid entry; one bad item must never wipe the whole collection.
+    return raw.slice(0, MAX_SAVED_FACTS).flatMap((item) => {
+      const parsed = savedFactSchema.safeParse(item);
+      return parsed.success ? [parsed.data as SavedFact] : [];
+    });
   } catch {
     return [];
   }
@@ -71,6 +77,7 @@ export const useSavedFacts = () => {
 
       const savedFact: SavedFact = {
         ...fact,
+        qualityScore: savedFactSchema.shape.qualityScore.parse((fact as { qualityScore?: unknown }).qualityScore),
         id: crypto.randomUUID(),
         country,
         graduationYear,
