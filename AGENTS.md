@@ -6,3 +6,4 @@
 - Graduation years before 1900 use the era prompt in `enhanced-fact-generator`: each fact carries `believedSince` (must be ≤ graduation year, see `era.ts`) and gets no backfill from the modern myth pool. Why: no anachronistic facts for old eras.
 - The loading screen entertains with a client-side mini quiz and progress steps instead of extra AI calls. Why: single-request rule.
 - Short one-line AI tasks (quick fact) use `CLAUDE_FAST_MODEL`; fact sets, chat and quiz use `CLAUDE_MODEL`. System prompts are sent with prompt caching. Why: speed and cost.
+- Modern fact sets (≥1900) must be place- and time-specific: ≥5 of 8 facts tied to the chosen country (`enhanced-fact-generator/locality.ts`), myths already in >3 other cached sets are rejected, and other cached facts are passed as an avoid list. Why: different countries/years must give clearly different facts.
